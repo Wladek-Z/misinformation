@@ -1,5 +1,5 @@
 #!/bin/bash
 
-for x in $(seq 0 1 999); do
-    echo "$x" >> "parameter_files/1000.txt"
+for x in $(seq 1 1 20); do
+    echo "$x" >> "parameter_files/BA m.txt"
 done

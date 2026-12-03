@@ -8,13 +8,13 @@
 #
 #######################################
 
-N=8000
+N=5000
 
-x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "./parameter_files/REG d.txt")
+x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "./parameter_files/REG d extra.txt")
 
 echo "Task $SLURM_ARRAY_TASK_ID: p=$x"
 
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate mphys
 
-python ./code/network_gen.py -N $N -p "$x" -m REG --samples
+python ./code/network_gen.py -N $N -p "$x" -m REG --samples -n 10
