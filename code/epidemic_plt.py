@@ -2,6 +2,7 @@ from matplotlib import pyplot as plt
 import numpy as np
 import argparse
 import os
+from numba import njit
 import pandas as pd
 from io import BytesIO
 import shendrukGroupFormat as ed
@@ -12,6 +13,41 @@ from pathlib import Path
 STYLE_FILE = Path(__file__).with_name("shendrukGroupStyle.mplstyle")
 IMAGE_ROOT = Path.home() / "OneDrive - University of Edinburgh" / "MPhys" / "misinformation images" / "epidemic plots"
 plt.style.use(str(STYLE_FILE))
+
+@njit
+def jackknife(R, R_var, N):
+    """
+    Compute the standard error via the jackknife method.
+    
+    Parameters
+    ----------
+    R: ndarray
+        array of final fractions of rumour stiflers
+    R_var: float
+        variance of R
+    N: int
+        number of nodes in the network
+    
+    Returns
+    -------
+    float
+        jackknife standard error of R
+    """
+    R_jack = np.empty(len(R)-1)
+    R_var_jack = np.empty(len(R))
+
+
+    for i in range(len(R)):  
+        for j in range(len(R)-1):                           
+            if j < i:
+                R_jack[j] = R[j]
+            else:
+                R_jack[j] = R[j+1]
+
+        R_var_jack[i] = (np.mean(R_jack**2) - np.mean(R_jack)**2) / N
+    
+    return np.sqrt(np.sum((R_var_jack - R_var)**2))    
+
 
 def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0, initcon=None):
     """
@@ -713,7 +749,7 @@ def plot_results_1d_stage1(model, N, stage, nS, nD, p_file, instance=0, jnstance
         number of initial spreaders
     nD: int
         number of initial debunkers
-    p_file: list
+    p_file: str
         file with list of graph input parameters
     instance: int, default=0
         instance of the network to use
@@ -731,6 +767,10 @@ def plot_results_1d_stage1(model, N, stage, nS, nD, p_file, instance=0, jnstance
     inv_tc_list_list = np.empty((len(p_list), jnstances))
     max_dS4_list_list = np.empty((len(p_list), jnstances))
     max_dS1_list_list = np.empty((len(p_list), jnstances))
+
+    # initialise array to store variance of R and errors
+    R_var_list = np.empty(len(p_list))
+    R_err_list = np.empty(len(p_list))
 
     # initialise array to store average degree of each network
     k_list = np.empty(len(p_list))
@@ -761,6 +801,10 @@ def plot_results_1d_stage1(model, N, stage, nS, nD, p_file, instance=0, jnstance
             max_dS4_list_list[i, j] = metrics["max_dS4"]
             max_dS1_list_list[i, j] = metrics["max_dS1"]
 
+        # calculate variance of R and associated jackknife error
+        R_var_list[i] = np.var(R_list_list[i, :], ddof=1) / N
+        R_err_list[i] = jackknife(R_list_list[i, :], R_var_list[i], N)
+
     def plot(y, ylabel, filename):
         """
         Plot some epidemic metric y as a function of average degree as a box plot.
@@ -782,6 +826,20 @@ def plot_results_1d_stage1(model, N, stage, nS, nD, p_file, instance=0, jnstance
         ax.legend()
 
         save_plot(filename)
+        plt.close(fig)
+
+    def plot_var(y, yerr, ylabel, filename):
+        """
+        Plot the variance of some epidemic metric as a function of average degree with jackknife errors.
+        """
+        fig, ax = plt.subplots(1, 1, layout='constrained')
+
+        ax.errorbar(k_list, y, yerr=yerr, marker='o', linestyle='-', color=ed.saphire)
+        ax.set_xlabel(r'average degree, $\langle k \rangle$')
+        ax.set_ylabel(ylabel)
+
+        save_plot(filename)
+        plt.close(fig)
 
     # resolve filepath to figure output
     f = f'{model}/graphparams/{N} stage{stage} nS{nS} nD{nD}'
@@ -794,6 +852,170 @@ def plot_results_1d_stage1(model, N, stage, nS, nD, p_file, instance=0, jnstance
     plot(inv_tc_list_list, 'inverse crossover time, $1/t_c$', f'{f}/inv_tc.png')
     plot(max_dS4_list_list, 'max$(|dS_4/dt|)$', f'{f}/max_dS4.png')
     plot(max_dS1_list_list, 'max$(|dS_1/dt|)$', f'{f}/max_dS1.png')
+    plot_var(R_var_list, R_err_list, r'$(\langle R^2 \rangle - \langle R \rangle^2)/N$', f'{f}/R_var.png')
+
+def plot_results_2d_stage1(model, N, stage, nS, nD, p_file, q_file, K=None, instance=0, jnstances=1):
+    """
+    Plot the results of the stage 1 simulations as a function of average degree and one other metric on a phase diagram.
+    
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    N: int
+        network size
+    stage: int
+        stage of the rumour life-cycle
+    nS: int
+        number of initial spreaders
+    nD: int
+        number of initial debunkers
+    p_file: str
+        file with list of primary graph input parameters
+    q_file: str
+        file with list of secondary graph input parameters
+    K: int, optional
+        number of groups for DCSBM
+    instance: int, default=0
+        instance of the network to use
+    jnstances: int, default=1
+        number of instances of the simulation to use
+    """
+    # read graph parameters
+    p_list = np.unique(np.loadtxt(p_file, dtype=str))
+    q_list = np.unique(np.loadtxt(q_file, dtype=str))
+    # sort the lists in numeric order
+    p_list = sorted(p_list, key=lambda x: float(x))
+    q_list = sorted(q_list, key=lambda x: float(x))
+
+    print(f"p_list: {p_list}")
+    print(f"q_list: {q_list}")
+
+    # initialise arrays to store results
+    R_list = np.empty((len(p_list), len(q_list)))
+    max_S_list = np.empty((len(p_list), len(q_list)))
+    t_ext_list = np.empty((len(p_list), len(q_list)))
+    t_peak_list = np.empty((len(p_list), len(q_list)))
+    inv_tc_list = np.empty((len(p_list), len(q_list)))
+    max_dS4_list = np.empty((len(p_list), len(q_list)))
+    max_dS1_list = np.empty((len(p_list), len(q_list)))
+
+    # initialise arrays to store variance of R
+    R_var_list = np.empty((len(p_list), len(q_list)))
+
+    # initialize arrays to store average degree and other graph metrics
+    k_list_2d = np.empty((len(p_list), len(q_list)))
+    cq_list_2d = np.empty((len(p_list), len(q_list)))
+
+    # iterate over primary graph parameters
+    for i, p, in enumerate(p_list):
+        # iterate over secondary graph parameters
+        for j, q in enumerate(q_list):
+            # add graph structural metrics to lists
+            if model == 'SWSF':
+                # read the graph data for the specified instance
+                graph_file = f'graphs/data/{model}/uncombined/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.txt'
+                # read the row corresponding to the instance of the network
+                graph_data = pd.read_csv(graph_file, delimiter=',', usecols=['avg_k', 'avg_cc'])
+                k_list_2d[i, j] = graph_data.iloc[instance]['avg_k']
+                cq_list_2d[i, j] = graph_data.iloc[instance]['avg_cc']
+            elif model == 'DCSB':
+                # read the graph data for the specified instance
+                graph_file = f'graphs/data/{model}/uncombined/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.txt'
+                # read the row corresponding to the instance of the network
+                graph_data = pd.read_csv(graph_file, delimiter=',', usecols=['avg_k', 'modularity'])
+                k_list_2d[i, j] = graph_data.iloc[instance]['avg_k']
+                cq_list_2d[i, j] = graph_data.iloc[instance]['modularity']
+            # initialise arrays to store results across instances
+            R = np.empty(jnstances)
+            max_S = np.empty(jnstances)
+            t_ext = np.empty(jnstances)
+            t_peak = np.empty(jnstances)
+            inv_tc = np.empty(jnstances)
+            max_dS4 = np.empty(jnstances)
+            max_dS1 = np.empty(jnstances)
+            # read in results for each instance of the simulation
+            for k in range(jnstances):
+                # load in simulation results
+                state_nums = read_data(model, N, stage, nS, nD, p, q, K, instance=instance, jnstance=k)
+                # calculate metrics
+                metrics = calculate_all_metrics(state_nums)
+                # store metrics of interest
+                R[k] = metrics["R"]
+                max_S[k] = metrics["max_S"]
+                t_ext[k] = metrics["t_ext"]
+                t_peak[k] = metrics["t_peak"]
+                inv_tc[k] = metrics["inv_tc"]
+                max_dS4[k] = metrics["max_dS4"]
+                max_dS1[k] = metrics["max_dS1"]
+            # calculate variance of R across simulation instances
+            R_var_list[i, j] = np.var(R, ddof=1) / N
+            # store median of metrics for each set of network parameters
+            R_list[i, j] = np.median(R)
+            max_S_list[i, j] = np.median(max_S)
+            t_ext_list[i, j] = np.median(t_ext)
+            t_peak_list[i, j] = np.median(t_peak)
+            inv_tc_list[i, j] = np.median(inv_tc)
+            max_dS4_list[i, j] = np.median(max_dS4)
+            max_dS1_list[i, j] = np.median(max_dS1)
+
+    # convert k and c/q arrays into means along corresponding axes
+    k_list = np.mean(k_list_2d, axis=1)
+    cq_list = np.mean(cq_list_2d, axis=0)
+            
+    def plot(z, clabel, filename):
+        """
+        Plot an epidemic metric on a uniform square grid ordered by average degree and clustering/modularity.
+        """
+        x = np.asarray(k_list)
+        y = np.asarray(cq_list)
+        z = np.asarray(z)
+
+        # Sort both axes in ascending order and reorder z along BOTH dimensions
+        x_order = np.argsort(x)
+        y_order = np.argsort(y)
+        x_sorted = x[x_order]
+        y_sorted = y[y_order]
+        z_sorted = z[np.ix_(x_order, y_order)]
+
+        fig, ax = plt.subplots(1, 1, layout='constrained')
+
+        # Uniform 1x1 cell edges so every cell is an identical square
+        x_edges = np.arange(len(x_sorted) + 1) - 0.5
+        y_edges = np.arange(len(y_sorted) + 1) - 0.5
+        heatmap = ax.pcolormesh(x_edges, y_edges, z_sorted.T, cmap=ed.inferno)
+        ax.set_aspect('equal')
+
+        # Place ticks at the center of each square cell
+        ax.set_xticks(np.arange(len(x_sorted))[::2], [f'{val:.1f}' for val in x_sorted][::2])
+        ax.set_yticks(np.arange(len(y_sorted))[::2], [f'{val:.2f}' for val in y_sorted][::2])
+
+        ax.set_xlabel(r'average degree, $\langle k \rangle$')
+        if model == 'SWSF':
+            ax.set_ylabel(r'average clustering coefficient, $\langle C \rangle$')
+        elif model == 'DCSB':
+            ax.set_ylabel('modularity, $Q$')
+
+        cbar = plt.colorbar(heatmap, ax=ax, label=clabel)
+
+        save_plot(filename)
+        plt.close(fig)
+
+    # generate filepath to figure output
+    if model == 'SWSF':
+        f = f'{model}/graphparams/{N} stage{stage} nS{nS} nD{nD}'
+    elif model == 'DCSB':
+        f = f'{model}/graphparams/{N} {K} stage{stage} nS{nS} nD{nD}'
+
+    # plot and save the results
+    plot(R_list, 'final scope of rumour, $R$', f'{f}/R.png')
+    plot(max_S_list, 'max$(S_2)$', f'{f}/max_S.png')
+    plot(t_ext_list, r'time to extinction, $t_{\mathrm{ext}}$', f'{f}/t_ext.png')
+    plot(t_peak_list, r'time to Spreader peak, $t_{\mathrm{peak}}$', f'{f}/t_peak.png')
+    plot(inv_tc_list, 'inverse crossover time, $1/t_c$', f'{f}/inv_tc.png')
+    plot(max_dS4_list, 'max$(|dS_4/dt|)$', f'{f}/max_dS4.png')
+    plot(max_dS1_list, 'max$(|dS_1/dt|)$', f'{f}/max_dS1.png')
+    plot(R_var_list, r'$(\langle R^2 \rangle - \langle R \rangle^2)/N$', f'{f}/R_var.png')
         
 
 if __name__ == "__main__":
@@ -815,6 +1037,7 @@ if __name__ == "__main__":
     parser.add_argument('--varPDF', action='store_true', help='plot variability PDFs of results for a given set of network instances')
     parser.add_argument('--randomspreader', action='store_true', help='plot variability of results for fixed random spreader')
     parser.add_argument('--oned', action='store_true', help='plot epidemic results for 1d graphs')
+    parser.add_argument('--twod', action='store_true', help='plot epidemic results for 2d graphs')
     args = parser.parse_args()
 
     if args.fracs:
@@ -828,3 +1051,6 @@ if __name__ == "__main__":
     elif args.oned:
         if args.s == 1:
             plot_results_1d_stage1(args.m, args.N, args.s, args.nS, args.nD, args.p, args.i, args.j)
+    elif args.twod:
+        if args.s == 1:
+            plot_results_2d_stage1(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i, args.j)
