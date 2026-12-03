@@ -105,7 +105,7 @@ def average_degree(G):
 if __name__ == "__main__":
 
     # Example usage:
-    g, b = generate_dcsbm_ba(N=5000, K=10, m=50, mu=0.01)
+    g, b = generate_dcsbm_ba(N=5000, K=10, m=20, mu=0)
     print(f"Generated DCSBM graph with {g.num_vertices()} nodes and {g.num_edges()} edges.")
 
     G = graph_tool_to_networkx(g)
@@ -114,6 +114,8 @@ if __name__ == "__main__":
         {node: int(b[node]) for node in G.nodes},
         name="block"
     )
+
+    print(f"Number of connected components: {nx.number_connected_components(G)}")
 
     mean_k, _ = average_degree(G)
     print(f"Average degree: {mean_k}")
