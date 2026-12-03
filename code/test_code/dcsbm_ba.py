@@ -105,7 +105,7 @@ def average_degree(G):
 if __name__ == "__main__":
 
     # Example usage:
-    g, b = generate_dcsbm_ba(N=5000, K=10, m=20, mu=0)
+    g, b = generate_dcsbm_ba(N=5000, K=10, m=20, mu=0.2)
     print(f"Generated DCSBM graph with {g.num_vertices()} nodes and {g.num_edges()} edges.")
 
     G = graph_tool_to_networkx(g)
