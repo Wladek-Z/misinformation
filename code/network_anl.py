@@ -3,7 +3,7 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 import os
-from scipy.sparse.linalg import eigsh
+from scipy.sparse.linalg import ArpackNoConvergence, eigsh
 from networkx.algorithms.community import modularity
 
 def average_degree(G):
@@ -125,27 +125,39 @@ def all_metrics(n, p, N, model, q=None, K=None):
         avg_cc, fano_factor_cc = average_clustering(G)
         # calculate spectral radius from adjacency matrix
         A = nx.to_scipy_sparse_array(G, dtype=float)
-        spectral_radius = eigsh(
-            A,
-            k=1,
-            which='LM',
-            return_eigenvectors=False
-        )[0]
+        try:
+            spectral_radius = eigsh(
+                A,
+                k=1,
+                which='LM',
+                return_eigenvectors=False
+            )[0]
+        except ArpackNoConvergence:
+            spectral_radius = None
         # calculate algebraic connectivity from Laplacian matrix
         L = nx.laplacian_matrix(G).astype(float)
-        eigenvalues = eigsh(
-            L,
-            k=2,
-            which='SA',
-            return_eigenvectors=False
+        try:
+            eigenvalues = eigsh(
+                L,
+                k=2,
+                which='SA',
+                return_eigenvectors=False
+            )
+            a_connectivity = np.sort(eigenvalues)[1]
+        except ArpackNoConvergence:
+            a_connectivity = None
+        degrees = [degree for _, degree in G.degree()]
+        k_assortativity = (
+            None
+            if len(set(degrees)) <= 1
+            else nx.degree_assortativity_coefficient(G)
         )
-        a_connectivity = np.sort(eigenvalues)[1]
         # calculate remaining metrics
         values = {
             'avg_k': avg_k,
             'avg_cc': avg_cc,
             'transitivity': nx.transitivity(G),
-            'k_assortativity': nx.degree_assortativity_coefficient(G),
+            'k_assortativity': k_assortativity,
             'n_components': ncc_current,
             'F_factor_k': fano_factor_k,
             'F_factor_cc': fano_factor_cc,
@@ -256,6 +268,8 @@ def analyse_means(param_file, model, N):
         for property_name in properties:
             # set missing elements to NaNs
             values = pd.to_numeric(df[property_name], errors='coerce')
+            if property_name == 'spectral_r':
+                values = values.abs()
 
             # a missing sample makes this metric unavailable for this p value
             if values.isna().any():
@@ -350,6 +364,8 @@ def analyse_means_2d(param_file_1, param_file_2, model, N, K=None):
             for property_name in properties:
                 # set missing elements to NaNs
                 values = pd.to_numeric(df[property_name], errors='coerce')
+                if property_name == 'spectral_r':
+                    values = values.abs()
 
                 # a missing sample makes this metric unavailable for this p value
                 if values.isna().any():
@@ -376,7 +392,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('-f', type=str, help='filename for graph input')
     parser.add_argument('-out', type=str, help='filename for analysis output')
-    parser.add_argument('-m', type=str, choices=['ER', 'BA', 'DCSB', 'SWSF'], help='Choose network model to analyse')
+    parser.add_argument('-m', type=str, choices=['REG', 'ER', 'BA', 'DCSB', 'SWSF'], help='Choose network model to analyse')
     parser.add_argument('-p', type=str, help='primary input parameter value/file')
     parser.add_argument('-q', type=str, default=None, help='secondary input parameter value/file')
     parser.add_argument('-K', type=int, default=None, help='number of groups')

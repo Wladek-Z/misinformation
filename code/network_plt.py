@@ -154,6 +154,60 @@ def plot_2_in_1_y_vs_x_with_errors(x1, y1, x_err1, y_err1, x2, y2, x_err2, y_err
 
     return fig, ax
 
+def plot_3_in_1_y_vs_x_with_errors(x1, y1, x_err1, y_err1, x2, y2, x_err2, y_err2, x3, y3, x_err3, y_err3, xlabel, ylabel):
+    """
+    Plot some global network metric against another variable with associated
+    y-axis errors for three network models.
+    
+    Parameters
+    ----------
+        x1: ndarray
+            the x-axis points along which data was collected for network 1
+        y1: ndarray
+            the dependent global metric for network 1
+        x_err1: ndarray
+            the standard errors on the x-axis variable for network 1
+        y_err1: ndarray
+            the standard errors on the means of the global metrics for network 1
+        x2: ndarray
+            the x-axis points along which data was collected for network 2
+        y2: ndarray
+            the dependent global metric for network 2
+        x_err2: ndarray
+            the standard errors on the x-axis variable for network 2
+        y_err2: ndarray
+            the standard errors on the means of the global metrics for network 2
+        x3: ndarray
+            the x-axis points along which data was collected for network 3
+        y3: ndarray
+            the dependent global metric for network 3
+        x_err3: ndarray
+            the standard errors on the x-axis variable for network 3
+        y_err3: ndarray
+            the standard errors on the means of the global metrics for network 3
+        xlabel: str
+            the x-axis label
+        ylabel: str
+            the y-axis label
+    
+    Returns
+    -------
+        fig: matplotlib Figure
+            the generated figure
+        ax: matplotlib Axes
+            the axis of the figure
+    """
+    fig, ax = plt.subplots(1, 1, layout='constrained')
+
+    ax.errorbar(x1, y1, xerr=x_err1, yerr=y_err1, marker='o', linestyle='-', color=ed.saphire, label='ER')
+    ax.errorbar(x2, y2, xerr=x_err2, yerr=y_err2, marker='o', linestyle='-', color=ed.crimson, label='BA')
+    ax.errorbar(x3, y3, xerr=x_err3, yerr=y_err3, marker='o', linestyle='-', color=ed.capri, label='REG')
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.legend()
+
+    return fig, ax
+
 def plot_all_1d(model, N, n):
     """
     Plot all global metrics against input parameter for a given network model
@@ -378,6 +432,97 @@ def plot_ER_and_BA_log(N, n):
     ax.set_yscale('log')
     # define filepath and save figure
     save_plot(Path('ER+BA') / 'log' / f'cc_T_diff {N}')
+
+def plot_ER_BA_REG_log(N, n):
+    """
+    Plot comparisons of global metrics against average degree between the
+    ER, BA, and REG models in log space.
+    
+    Parameters
+    ----------
+        N: int
+            network size
+        n: int
+            number of graphs sampled for the mean
+    """
+    # load in network data
+    df_ER = pd.read_csv(f'graphs/data/ER/combined/{N}.txt')
+    df_BA = pd.read_csv(f'graphs/data/BA/combined/{N}.txt')
+    df_REG = pd.read_csv(f'graphs/data/REG/combined/{N}.txt')
+
+    # set xlabel to average degree
+    xlabel = r'average degree, $\langle k \rangle$'
+
+    ylabels = [
+        r'average clustering coefficient, $\langle C \rangle$',
+        'transitivity, $T$',
+        'average path length, $l$',
+        'diameter, $d$',
+        'degree assortativity, $r$',
+        r'\# connected components, $n_c$',
+        'degree Fano factor, $F_k$',
+        'clustering Fano factor, $F_C$',
+        'algebraic connectivity, $a$',
+        r'spectral radius, $\rho$'
+    ]
+
+    # iterate over each metric in the dataframe
+    for metric, error, ylabel in zip(df_ER.columns[3::2], df_ER.columns[4::2], ylabels):
+        # plot figure
+        fig, ax = plot_3_in_1_y_vs_x_with_errors(
+            df_REG['avg_k_mean'], 
+            df_REG[metric], 
+            df_REG['avg_k_sem'], 
+            df_REG[error], 
+            df_ER['avg_k_mean'], 
+            df_ER[metric], 
+            df_ER['avg_k_sem'], 
+            df_ER[error], 
+            df_BA['avg_k_mean'], 
+            df_BA[metric], 
+            df_BA['avg_k_sem'], 
+            df_BA[error], 
+            xlabel, 
+            ylabel
+        )
+        # avoid plotting number of components or degree assortativity in log space
+        if metric == 'n_components_mean' or metric == 'k_assortativity_mean':
+            # convert x-axis to logscale
+            ax.set_xscale('log')
+        else:
+            # convert to logscale
+            ax.set_xscale('log')
+            ax.set_yscale('log')
+
+        # define filepath and save figure
+        save_plot(Path('ER+BA+REG') / 'log' / f'{metric} {N}')
+
+    # also plot difference between clustering coefficient and transitivity
+    err_ER = np.sqrt(df_ER['avg_cc_sem']**2 + df_ER['transitivity_sem']**2)
+    err_BA = np.sqrt(df_BA['avg_cc_sem']**2 + df_BA['transitivity_sem']**2)
+    err_REG = np.sqrt(df_REG['avg_cc_sem']**2 + df_REG['transitivity_sem']**2)
+    ylabel = r'$|\langle C \rangle - T|$'
+    fig, ax = plot_3_in_1_y_vs_x_with_errors(
+        df_REG['avg_k_mean'], 
+        np.abs(df_REG['avg_cc_mean'] - df_REG['transitivity_mean']),
+        df_REG['avg_k_sem'], 
+        err_REG, 
+        df_ER['avg_k_mean'], 
+        np.abs(df_ER['avg_cc_mean'] - df_ER['transitivity_mean']), 
+        df_ER['avg_k_sem'],
+        err_ER, 
+        df_BA['avg_k_mean'], 
+        np.abs(df_BA['avg_cc_mean'] - df_BA['transitivity_mean']), 
+        df_BA['avg_k_sem'],
+        err_BA,
+        xlabel, 
+        ylabel
+    )
+    # convert to logscale
+    ax.set_xscale('log')
+    ax.set_yscale('log')
+    # define filepath and save figure
+    save_plot(Path('ER+BA+REG') / 'log' / f'cc_T_diff {N}')
 
 def plot_all_2d(model, N, n, K=None):
     """

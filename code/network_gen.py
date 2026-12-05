@@ -5,6 +5,11 @@ import graph_tool.all as gt
 import os
 import random
 
+def _generate_ba_graph(N, m):
+    # BA needs an edge in its seed graph; m=1 needs two seed nodes.
+    initial_graph = nx.complete_graph(max(m, 2))
+    return nx.barabasi_albert_graph(N, m, initial_graph=initial_graph)
+
 def gen_model(N, p, model):
     """
     Generate a network using a single-parameter graph model.
@@ -23,8 +28,7 @@ def gen_model(N, p, model):
         G = nx.erdos_renyi_graph(N, float(p))
     elif model == 'BA':
         p = int(p)
-        g = nx.complete_graph(p)
-        G = nx.barabasi_albert_graph(N, p, initial_graph=g)
+        G = _generate_ba_graph(N, p)
     elif model == 'REG':
         G = nx.random_regular_graph(int(p), N)
 
@@ -244,8 +248,7 @@ def gen_graph_samples(N, p, n, model, mini=False):
             G = nx.erdos_renyi_graph(N, float(p))
         elif model == 'BA':
             # generate BA network on initial complete graph
-            g = nx.complete_graph(int(p))
-            G = nx.barabasi_albert_graph(N, int(p), initial_graph=g)
+            G = _generate_ba_graph(N, int(p))
         elif model == 'REG':
             # generate regular graph
             G = nx.random_regular_graph(int(p), N)

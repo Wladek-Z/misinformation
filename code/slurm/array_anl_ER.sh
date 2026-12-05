@@ -3,14 +3,14 @@
 #SBATCH --partition short
 #SBATCH --mem-per-cpu 1G
 #SBATCH --time 12:00:00
-#SBATCH --job-name ER_anl
+#SBATCH --job-name ER
 #SBATCH --array=1-22
 #
 #######################################
 
 N=5000
 
-x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter files/ER p extra.txt")
+x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter_files/ER p extra.txt")
 
 echo "Task $SLURM_ARRAY_TASK_ID: p=$x"
 

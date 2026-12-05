@@ -3,15 +3,15 @@
 #SBATCH --partition short
 #SBATCH --mem-per-cpu 1G
 #SBATCH --time 12:00:00
-#SBATCH --job-name SWSF_anl
-#SBATCH --array=1-100
+#SBATCH --job-name SWSF
+#SBATCH --array=1-400
 #
 #######################################
 
 N=5000
 
-x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter files/SWSF m.txt")
-y=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter files/SWSF mu.txt")
+x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter_files/SWSF m.txt")
+y=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter_files/SWSF mu.txt")
 
 echo "Task $SLURM_ARRAY_TASK_ID: p=$x q=$y"
 
