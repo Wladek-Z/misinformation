@@ -199,9 +199,9 @@ def plot_3_in_1_y_vs_x_with_errors(x1, y1, x_err1, y_err1, x2, y2, x_err2, y_err
     """
     fig, ax = plt.subplots(1, 1, layout='constrained')
 
-    ax.errorbar(x1, y1, xerr=x_err1, yerr=y_err1, marker='o', linestyle='-', color=ed.saphire, label='ER')
-    ax.errorbar(x2, y2, xerr=x_err2, yerr=y_err2, marker='o', linestyle='-', color=ed.crimson, label='BA')
-    ax.errorbar(x3, y3, xerr=x_err3, yerr=y_err3, marker='o', linestyle='-', color=ed.capri, label='REG')
+    ax.errorbar(x1, y1, xerr=x_err1, yerr=y_err1, marker='o', linestyle='-', color=ed.saphire, label='REG')
+    ax.errorbar(x2, y2, xerr=x_err2, yerr=y_err2, marker='o', linestyle='-', color=ed.crimson, label='ER')
+    ax.errorbar(x3, y3, xerr=x_err3, yerr=y_err3, marker='o', linestyle='-', color=ed.capri, label='BA')
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     ax.legend()
@@ -433,7 +433,7 @@ def plot_ER_and_BA_log(N, n):
     # define filepath and save figure
     save_plot(Path('ER+BA') / 'log' / f'cc_T_diff {N}')
 
-def plot_ER_BA_REG_log(N, n):
+def plot_ER_BA_REG_log(N):
     """
     Plot comparisons of global metrics against average degree between the
     ER, BA, and REG models in log space.
@@ -598,8 +598,7 @@ if __name__ == "__main__":
     parser.add_argument('-N', type=int, default=5000, help='network size')
     parser.add_argument('-K', type=int, default=10, help='number of groups')
     parser.add_argument('--all', action='store_true', help='plot all metrics for a 1D parameter space')
-    parser.add_argument('--all2', action='store_true', help='plot all metrics for a both ER and BA models against <k>')
-    parser.add_argument('--log2', action='store_true', help='plot all metrics for a both ER and BA models in logspace')
+    parser.add_argument('--log3', action='store_true', help='plot all metrics for REG, ER, and BA models in logspace')
     parser.add_argument('--all2d', action='store_true', help='plot all metrics on 2-dimensional heat maps')
     parser.add_argument('-m', type=str, choices=['ER', 'BA', 'SWSF', 'DCSB'], help='Choose network model to generate')
     parser.add_argument('-n', type=int, default=10, help='number of graphs per parameter point')
@@ -607,9 +606,7 @@ if __name__ == "__main__":
 
     if args.all:
         plot_all_1d(args.m, args.N, args.n)
-    elif args.all2:
-        plot_ER_and_BA(args.N, args.n)
+    elif args.log3:
+        plot_ER_BA_REG_log(args.N)
     elif args.all2d:
         plot_all_2d(args.m, args.N, args.n, args.K)
-    elif args.log2:
-        plot_ER_and_BA_log(args.N, args.n)
