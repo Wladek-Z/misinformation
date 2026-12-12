@@ -174,6 +174,7 @@ def generate_dcsbm_ba(N, K, m, nu, mini=False):
         f = f'graphs/pajek/BA/mini/{N} {m}.net.gz'
     else:
         f = f'graphs/pajek/BA/0/{N} {m}.net.gz'
+        
     # extract the Barabási-Albert degree sequence
     ba_graph = nx.Graph(nx.read_pajek(f))
     degs = np.array([d for _, d in ba_graph.degree()], dtype=np.int32)
@@ -184,10 +185,12 @@ def generate_dcsbm_ba(N, K, m, nu, mini=False):
     b = np.repeat(np.arange(K), int(np.ceil(N / K)))[:N]
     np.random.shuffle(b)
     
-    # construct the expected edge-count matrix by assuming constant intrablock 
-    # connections and interblock connections
-    probs = np.full((K, K), (nu * D) / (K * (K - 1.0)))
-    np.fill_diagonal(probs, ((1.0 - nu) * D) / K)
+    # exact total degree (number of half-edges/stubs) in each block
+    k_r = np.bincount(b, weights=degs, minlength=K).astype(np.float64)
+
+    # symmetric expected edge-count matrix with row sums strictly equal to k_r
+    probs = nu * np.outer(k_r, k_r) / D
+    np.fill_diagonal(probs, k_r * (1.0 - nu + nu * (k_r / D)))
                 
     # generate the graph using graph-tool's DCSBM generator
     g = gt.generate_sbm(
@@ -195,7 +198,7 @@ def generate_dcsbm_ba(N, K, m, nu, mini=False):
         probs=probs,
         out_degs=degs,
         directed=False,
-        micro_degs=False,
+        micro_degs=True,
         micro_ers=False
     )
 

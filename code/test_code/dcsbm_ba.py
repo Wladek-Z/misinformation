@@ -34,11 +34,18 @@ def generate_dcsbm_ba(N=5000, K=4, m=5, mu=0.2):
     # shuffle to ensure high-degree hub nodes are distributed evenly across blocks
     b = np.repeat(np.arange(K), int(np.ceil(N / K)))[:N]
     np.random.shuffle(b)
-    
+
+    # exact total degree (number of half-edges/stubs) in each block
+    k_r = np.bincount(b, weights=degs, minlength=K).astype(np.float64)
+
+    # symmetric expected edge-count matrix with row sums strictly equal to k_r
+    probs = mu * np.outer(k_r, k_r) / D
+    np.fill_diagonal(probs, k_r * (1.0 - mu + mu * (k_r / D)))
+
     # construct the expected edge-count matrix by assuming constant intrablock 
     # connections and interblock connections
-    probs = np.full((K, K), (mu * D) / (K * (K - 1.0)))
-    np.fill_diagonal(probs, ((1.0 - mu) * D) / K)
+    #probs = np.full((K, K), (mu * D) / (K * (K - 1.0)))
+    #np.fill_diagonal(probs, ((1.0 - mu) * D) / K)
                 
     # generate the graph using graph-tool's DCSBM generator
     g = gt.generate_sbm(
@@ -46,7 +53,7 @@ def generate_dcsbm_ba(N=5000, K=4, m=5, mu=0.2):
         probs=probs,
         out_degs=degs,
         directed=False,
-        micro_degs=False,
+        micro_degs=True,
         micro_ers=False
     )
 
@@ -105,7 +112,7 @@ def average_degree(G):
 if __name__ == "__main__":
 
     # Example usage:
-    g, b = generate_dcsbm_ba(N=5000, K=10, m=20, mu=0.2)
+    g, b = generate_dcsbm_ba(N=5000, K=10, m=2, mu=0.01)
     print(f"Generated DCSBM graph with {g.num_vertices()} nodes and {g.num_edges()} edges.")
 
     G = graph_tool_to_networkx(g)
@@ -116,6 +123,7 @@ if __name__ == "__main__":
     )
 
     print(f"Number of connected components: {nx.number_connected_components(G)}")
+    print(f"Size of largest giant component: {len(max(nx.connected_components(G), key=len))}")
 
     mean_k, _ = average_degree(G)
     print(f"Average degree: {mean_k}")
