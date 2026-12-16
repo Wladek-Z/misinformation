@@ -4,8 +4,8 @@ from epidemic_rds import RDS
 import os
 import argparse
 
-# define transition probabilities for stages 1 and 2, assuming k = 50
-k = 50
+# define transition probabilities for stages 1 and 2, assuming k = 30
+k = 30
 beta1 = np.zeros(9)
 beta1[0:3] = [0.34 / k, 1 / 24, 0.0009 / k]
 beta2 = np.array([0.02 / k, 0.02, 0.0009 / k, 0.0009 / k, 0.15 / k, 0.04, 0.2 / k, 0.4 / k, 0.0009 / k])
@@ -211,7 +211,6 @@ def run_sim_randomspreader(n, t, stage, model, N, p, q=None, K=None, instance=0,
         # save the results to a npz file
         os.makedirs(f'epidemics/data/{model}/randomspreader/{instance}/{j}', exist_ok=True)
         np.savez_compressed(output, state_fracs=rds.state_nums)
-
 
 
 if __name__ == "__main__":
