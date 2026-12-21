@@ -6,7 +6,7 @@ class RDS():
     class for simulating the RDS (rumour spreader-debunker) model on a networkx graph.
     """
 
-    def __init__(self, G, beta, n, t):
+    def __init__(self, G, beta, n, t, initial_state=None):
         """
         Initialise the RDS model with the given parameters.
         
@@ -20,11 +20,19 @@ class RDS():
             array of the number of nodes in each state at t=0
         t: int
             the number of sweeps over which to run the simulation
+        initial_state: dict, optional
+            a dictionary specifying the initial state of each node in the graph
         """
         # initialise variables
         self.G = G
         self.beta = beta
         self.t = t
+
+        # track the number of nodes in each state over time
+        self.state_nums = np.zeros((t, 5))
+
+        # define possible states
+        self.state_labels = ['S1', 'S2', 'S3', 'S4', 'S5']
 
         # get size of graph
         self.N = G.number_of_nodes()
@@ -33,13 +41,28 @@ class RDS():
         if np.sum(n) != self.N:
             raise ValueError("The sum of the initial state counts must equal the number of nodes in the graph.")
 
-        # track the number of nodes in each state over time
-        self.state_nums = np.zeros((t, 5))
-        self.state_nums[0] = np.array(n)
+        if initial_state is None:
+            # assign initial states to nodes based on provided counts (stage 1 simulation)
+            self.assign_node_states_stage1(n)
+        else:
+            # replace Spreaders with Debunkers based on provided counts and initial state (stage 2 simulation)
+            self.assign_node_states_stage2(n, initial_state)
 
-        # define possible states
-        self.state_labels = ['S1', 'S2', 'S3', 'S4', 'S5']
+        # initialise the state numbers for the first sweep
+        self.state_nums[0] = [
+            sum(state == label for state in self.node_states.values())
+            for label in self.state_labels
+        ]
 
+    def assign_node_states_stage1(self, n):
+        """
+        Initialise the states of the nodes in the graph based on the provided counts for each state, for the first stage of the rumour.
+        
+        Parameters
+        ----------
+        n: ndarray
+            array of the number of nodes in each state at t=0
+        """
         # populate the initial states of the nodes in the graph
         self.node_states = {}
         unassigned_nodes = list(self.G.nodes())
@@ -52,10 +75,41 @@ class RDS():
             assigned_nodes = set(assigned_nodes)
             unassigned_nodes = [node for node in unassigned_nodes if node not in assigned_nodes]
 
+    def assign_node_states_stage2(self, n, initial_state):
+        """
+        Assign node states starting from a given initial state by replacing Spreaders with Debunkers, for the second stage of the rumour.
+
+        Parameters
+        ----------
+        n: ndarray
+            array of the number of nodes in each state at t=0
+        initial_state: dict
+            a dictionary specifying the initial state of each node in the graph
+        """
+        # initialize node states with the provided initial state
+        self.node_states = initial_state
+
+        # obtain list of spreader nodes
+        spreader_nodes = [node for node, state in initial_state.items() if state == 'S2']
+
+        # check for valid number of debunkers to convert
+        if n[2] > len(spreader_nodes):
+            raise ValueError("Not enough Spreaders to convert to Debunkers.")
+
+        # replace randomly selected Spreaders with Debunkers
+        debunker_nodes = np.random.choice(spreader_nodes, n[2], replace=False)
+
+        for node in debunker_nodes:
+            initial_state[node] = 'S3'
+
     def run(self):
         """
         Run the RDS simulation for t sweeps.
         """
+        # initialise check for first time reaching exactly 100 spreaders
+        self.node_states_100spreaders = None
+
+        # iterate over the number of sweeps
         for sweep in range(1, self.t):
             # create a copy of the current node states to update
             new_node_states = self.node_states.copy()
@@ -94,6 +148,9 @@ class RDS():
                 # truncate the state_nums array to the current sweep and break the simulation
                 self.state_nums = self.state_nums[:sweep + 1]
                 break
+            # save the state of the system upon reaching exactly 100 spreaders (in stage 1 simulations only)
+            elif (sum(state == 'S2' for state in self.node_states.values()) == 100) and (sum(state == 'S3' for state in self.node_states.values()) == 0) and (self.node_states_100spreaders is None):
+                self.node_states_100spreaders = self.node_states.copy()
 
     def get_new_state(self, current_state, neighbour_counts):
         """

@@ -3,7 +3,7 @@ import os
 import argparse
 from contextlib import redirect_stdout
 
-R_epidemic = 100
+R_epidemic = 12
 
 def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0, initcon=None):
     """
@@ -118,7 +118,7 @@ def calculate_all_metrics(state_nums):
     }
     return metrics
 
-def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, instance=1, jnstances=1, i_rs=0, j_rs=1, output_file='randomspreader_variability.txt'):
+def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstances=1, i_rs=0, j_rs=1, output_file='randomspreader_variability.txt'):
     """
     Compare the variability in results across instances of the simulation for fixed random spreader in a specific network against results with a true random spreader.
     
@@ -140,8 +140,8 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
         second graph input parameter
     K: int, optional
         number of groups for DCSBM
-    instance: int, default=1
-        instance of the network used for the true-random-spreader results
+    instance: int, default=0
+        instance of the network used for the true random spreader results
     jnstances: int, default=1
         number of instances of the simulation used
     i_rs: int, default=0
@@ -151,11 +151,11 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
     """
     # resolve filepath to txt output
     if model == 'ER' or model == 'BA' or model == 'REG':
-        f = f'epidemics/data/{model}/randomspreader_variability/{instance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
+        f = f'epidemics/data/{model}/randomspreader/variability/{instance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
     elif model == 'SWSF':
-        f = f'epidemics/data/{model}/randomspreader_variability/{instance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
+        f = f'epidemics/data/{model}/randomspreader/variability/{instance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
     elif model == 'DCSB':
-        f = f'epidemics/data/{model}/randomspreader_variability/{instance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
+        f = f'epidemics/data/{model}/randomspreader/variability/{instance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
 
     # initialise dictionaries to store results for fixed random spreader and true random spreader
     metric_names = ("R", "max_S", "t_ext", "t_peak", "inv_tc", "max_dS4", "max_dS1")
@@ -165,7 +165,7 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
     def store_result(results, state_nums):
         """helper function to store results in the appropriate group based on whether an epidemic occurred"""
         metrics = calculate_all_metrics(state_nums)
-        group = 0 if metrics["R"] < R_epidemic else 1
+        group = 0 if metrics["R"] <= R_epidemic else 1
         for name in metric_names:
             results[name][group].append(metrics[name])
 
@@ -198,6 +198,7 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
         return str(fixed_std / true_random_std)
 
     # write variability analysis to file
+    os.makedirs(os.path.dirname(f), exist_ok=True)
     with open(f, 'w') as report, redirect_stdout(report):
         # calculate the total number of epidemics for both fixed and true random spreaders
         n_fixed = sum(len(values) for values in fixed_results["R"])

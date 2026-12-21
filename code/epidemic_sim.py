@@ -57,6 +57,9 @@ def run_sim(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
             f = f'graphs/pajek/{model}/{i}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
             G = nx.read_pajek(f)
 
+        # extract the largest connected component of the graph
+        G = max(nx.connected_components(G), key=len)
+
         # repeat simulation jnstances for each network instance
         for j in range(jnstances):
             # print status
@@ -75,7 +78,23 @@ def run_sim(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
 
             # save the results to a npz file
             os.makedirs(f'epidemics/data/{model}/{i}/{j}', exist_ok=True)
-            np.savez_compressed(output, state_nums=rds.state_nums)
+            np.savez_compressed(
+                output, 
+                state_nums=rds.state_nums
+                )
+
+            # save 100 spreader state if it exists
+            if rds.node_states_100spreaders is not None:
+                # define output filepath
+                if model == 'ER' or model == 'BA' or model == 'REG':
+                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))}'
+                elif model == 'SWSF':
+                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                elif model == 'DCSB':
+                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                # save the state of the system upon reaching exactly 100 spreaders
+                os.makedirs(f'epidemics/data/{model}/100 spreaders', exist_ok=True)
+                np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
 def run_sim_jnstance(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstance=0):
     """

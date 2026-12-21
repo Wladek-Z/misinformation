@@ -14,6 +14,9 @@ STYLE_FILE = Path(__file__).with_name("shendrukGroupStyle.mplstyle")
 IMAGE_ROOT = Path.home() / "OneDrive - University of Edinburgh" / "MPhys" / "misinformation images" / "epidemic plots"
 plt.style.use(str(STYLE_FILE))
 
+# define epidemic cutoff
+R_cutoff = 12
+
 @njit
 def jackknife(R, R_var, N):
     """
@@ -343,6 +346,15 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
 
         # save the plot
         save_plot(filename)
+
+        # print maximum, mean, and standard deviation of R in outbreak group
+        if ylabel == 'final scope of rumour, $R$':
+            # split results into two groups
+            R_out = Y[Y <= R_cutoff]
+            print(f"Maximum R in outbreak group: {np.max(R_out)}")
+            print(f"Mean R in outbreak group: {np.mean(R_out)}")
+            print(f"Standard deviation of R in outbreak group: {np.std(R_out, ddof=1)}")
+
 
     # resolve filepath to figure output
     if model == 'ER' or model == 'BA' or model == 'REG':
@@ -939,8 +951,6 @@ if __name__ == "__main__":
 
     if args.fracs:
         plot_infection_curves(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i)
-    elif args.variability:
-        plot_variability(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i, args.j)
     elif args.varPDF:
         plot_variability_pdf(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i, args.j)
     elif args.randomspreader:
