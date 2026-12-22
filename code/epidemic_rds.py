@@ -6,7 +6,7 @@ class RDS():
     class for simulating the RDS (rumour spreader-debunker) model on a networkx graph.
     """
 
-    def __init__(self, G, beta, n, t, initial_state=None):
+    def __init__(self, G, beta, nS, nD, t, initial_state=None):
         """
         Initialise the RDS model with the given parameters.
         
@@ -16,8 +16,10 @@ class RDS():
             the graph on which to simulate the RDS model.
         beta: ndarray
             array of the 9 possible transition probabilities
-        n: ndarray
-            array of the number of nodes in each state at t=0
+        nS: int
+            number of Spreaders at t=0
+        nD: int
+            number of Debunkers at t=0
         t: int
             the number of sweeps over which to run the simulation
         initial_state: dict, optional
@@ -30,6 +32,9 @@ class RDS():
 
         # track the number of nodes in each state over time
         self.state_nums = np.zeros((t, 5))
+        # track the mean degree of newly infected nodes over time
+        self.rumour_degree = np.zeros(t)
+        self.truth_degree = np.zeros(t)
 
         # define possible states
         self.state_labels = ['S1', 'S2', 'S3', 'S4', 'S5']
@@ -38,15 +43,17 @@ class RDS():
         self.N = G.number_of_nodes()
 
         # check for valid input
-        if np.sum(n) != self.N:
-            raise ValueError("The sum of the initial state counts must equal the number of nodes in the graph.")
+        #if np.sum(n) != self.N:
+        #    raise ValueError("The sum of the initial state counts must equal the number of nodes in the graph.")
 
         if initial_state is None:
-            # assign initial states to nodes based on provided counts (stage 1 simulation)
-            self.assign_node_states_stage1(n)
+            # assign initial states to nodes based number of initial Spreaders (stage 1 simulation)
+            self.assign_node_states_stage1(nS)
+            self.stage = 1
         else:
-            # replace Spreaders with Debunkers based on provided counts and initial state (stage 2 simulation)
-            self.assign_node_states_stage2(n, initial_state)
+            # replace Spreaders with Debunkers based on initial state and number of initial Debunkers (stage 2 simulation)
+            self.assign_node_states_stage2(nD, initial_state)
+            self.stage = 2
 
         # initialise the state numbers for the first sweep
         self.state_nums[0] = [
@@ -54,35 +61,64 @@ class RDS():
             for label in self.state_labels
         ]
 
-    def assign_node_states_stage1(self, n):
+        # calculate mean degree of all S2 and S4 nodes at t=0
+        initial_rumour_degrees = [
+            self.G.degree(node)
+            for node, state in self.node_states.items()
+            if state in ['S2', 'S4']
+        ]
+        self.rumour_degree[0] = np.mean(initial_rumour_degrees) if initial_rumour_degrees else 0
+        # calculate mean degree of all S3 and S5 nodes at t=0
+        initial_truth_degrees = [
+            self.G.degree(node)
+            for node, state in self.node_states.items()
+            if state in ['S3', 'S5']
+        ]
+        self.truth_degree[0] = np.mean(initial_truth_degrees) if initial_truth_degrees else 0
+
+        # get list of all nodes exposed to the rumour at t=0 (S2 and S4 nodes)
+        self.rumour_exposed_nodes = [node for node, state in self.node_states.items() if state in ['S2', 'S4']]
+        # get list of all nodes exposed to the truth at t=0 (S3 and S5 nodes)
+        self.truth_exposed_nodes = [node for node, state in self.node_states.items() if state in ['S3', 'S5']]
+
+        # find group assignment of initial Spreader or Debunker for DCSB networks (only relevant if nS or nD is 1)
+        self.find_initial_group(nS, nD)
+        # initialse time for rumour/truth to exit initial group
+        self.t_exit = None
+
+
+    def assign_node_states_stage1(self, nS):
         """
-        Initialise the states of the nodes in the graph based on the provided counts for each state, for the first stage of the rumour.
+        Initialise the states of the nodes in the graph from initial number of Spreaders, for the first stage of the rumour.
         
         Parameters
         ----------
-        n: ndarray
-            array of the number of nodes in each state at t=0
+        nS: int
+            number of Spreaders at t=0
         """
-        # populate the initial states of the nodes in the graph
+        # initialise dictionary to hold the state of each node
         self.node_states = {}
-        unassigned_nodes = list(self.G.nodes())
 
-        for num, label in zip(n, self.state_labels):
-            assigned_indices = np.random.choice(len(unassigned_nodes), num, replace=False)
-            assigned_nodes = [unassigned_nodes[index] for index in assigned_indices]
-            for node in assigned_nodes:
-                self.node_states[node] = label
-            assigned_nodes = set(assigned_nodes)
-            unassigned_nodes = [node for node in unassigned_nodes if node not in assigned_nodes]
+        # choose nS random nodes as Spreaders (S2)
+        spreader_nodes = np.random.choice(self.G.nodes(), nS, replace=False)
 
-    def assign_node_states_stage2(self, n, initial_state):
+        # iterate over all nodes in the graph
+        for node in self.G.nodes():
+            # assign Spreaders (S2) to nodes chosen above
+            if node in spreader_nodes:
+                self.node_states[node] = 'S2'
+            # assign Ignorants (S1) to all other nodes
+            else:
+                self.node_states[node] = 'S1'
+
+    def assign_node_states_stage2(self, nD, initial_state):
         """
         Assign node states starting from a given initial state by replacing Spreaders with Debunkers, for the second stage of the rumour.
 
         Parameters
         ----------
-        n: ndarray
-            array of the number of nodes in each state at t=0
+        nD: int
+            number of Debunkers at t=0
         initial_state: dict
             a dictionary specifying the initial state of each node in the graph
         """
@@ -93,11 +129,11 @@ class RDS():
         spreader_nodes = [node for node, state in initial_state.items() if state == 'S2']
 
         # check for valid number of debunkers to convert
-        if n[2] > len(spreader_nodes):
+        if nD > len(spreader_nodes):
             raise ValueError("Not enough Spreaders to convert to Debunkers.")
 
         # replace randomly selected Spreaders with Debunkers
-        debunker_nodes = np.random.choice(spreader_nodes, n[2], replace=False)
+        debunker_nodes = np.random.choice(spreader_nodes, nD, replace=False)
 
         for node in debunker_nodes:
             initial_state[node] = 'S3'
@@ -143,6 +179,20 @@ class RDS():
                 for label in self.state_labels
             ]
 
+            # calculate mean degree of all newly infected nodes during this sweep
+            self.get_mean_degrees(sweep)
+
+            # check if the rumour or truth has exited the initial group (for DCSB networks only)
+            if self.initial_group is not None and self.t_exit is None:
+                # check if any S2 or S4 are outside the initial group if running stage 1 simulation
+                if self.stage == 1 and any(self.G.nodes[node].get('block') != self.initial_group and state in ['S2', 'S4'] for node, state in self.node_states.items()):
+                    # record the sweep number when the rumour exits the initial group
+                    self.t_exit = sweep
+                # check if any S3 or S5 are outside the initial group if running stage 2 simulation
+                elif self.stage == 2 and any(self.G.nodes[node].get('block') != self.initial_group and state in ['S3', 'S5'] for node, state in self.node_states.items()):
+                    # record the sweep number when the truth exits the initial group
+                    self.t_exit = sweep
+
             # check if there are zero spreaders remaining
             if sum(state == 'S2' for state in self.node_states.values()) == 0:
                 # truncate the state_nums array to the current sweep and break the simulation
@@ -151,6 +201,12 @@ class RDS():
             # save the state of the system upon reaching exactly 100 spreaders (in stage 1 simulations only)
             elif (sum(state == 'S2' for state in self.node_states.values()) == 100) and (sum(state == 'S3' for state in self.node_states.values()) == 0) and (self.node_states_100spreaders is None):
                 self.node_states_100spreaders = self.node_states.copy()
+
+        # obtain the group assignment of each node in the final state of the simulation
+        if self.initial_group is not None:
+            self.final_group_assignments = {node: self.G.nodes[node].get('block') for node in self.G.nodes()}
+        else:
+            self.final_group_assignments = None
 
     def get_new_state(self, current_state, neighbour_counts):
         """
@@ -205,7 +261,72 @@ class RDS():
         elif current_state == 'S5':
             # S5 is an absorbing state
             return 'S5'
-    
+
+    def get_mean_degrees(self, sweep):
+        """
+        Calculate the mean degree of all newly infected nodes (S2 and S4 for rumour, S3 and S5 for truth) over time.
+
+        Parameters
+        ----------
+        sweep: int
+            the current sweep number
+        """
+        # obtain list of all nodes currently exposed to the rumour (S2 and S4 nodes)
+        all_rumour_exposed_nodes = [node for node, state in self.node_states.items() if state in ['S2', 'S4']]
+        # subtract nodes that were already exposed in previous sweeps to get newly exposed nodes
+        newly_rumour_exposed_nodes = [node for node in all_rumour_exposed_nodes if node not in self.rumour_exposed_nodes]
+        # calculate mean degree of newly infected nodes during this sweep
+        if newly_rumour_exposed_nodes:
+            self.rumour_degree[sweep] = np.mean([self.G.degree(node) for node in newly_rumour_exposed_nodes])
+            self.rumour_exposed_nodes.extend(newly_rumour_exposed_nodes)
+        else:
+            self.rumour_degree[sweep] = 0
+
+        # obtain list of all nodes currently exposed to the truth (S3 and S5 nodes)
+        all_truth_exposed_nodes = [node for node, state in self.node_states.items() if state in ['S3', 'S5']]
+        # subtract nodes that were already exposed in previous sweeps to get newly exposed nodes
+        newly_truth_exposed_nodes = [node for node in all_truth_exposed_nodes if node not in self.truth_exposed_nodes]
+        # calculate mean degree of newly infected nodes during this sweep
+        if newly_truth_exposed_nodes:
+            self.truth_degree[sweep] = np.mean([self.G.degree(node) for node in newly_truth_exposed_nodes])
+            self.truth_exposed_nodes.extend(newly_truth_exposed_nodes)
+        else:
+            self.truth_degree[sweep] = 0
+
+    def find_initial_group(self, nS, nD):
+        """
+        Find the group assignment of the initial Spreader or Debunker for DCSB networks (only relevant if nS or nD is 1).
+
+        Parameters
+        ----------
+        nS: int
+            number of Spreaders at t=0
+        nD: int
+            number of Debunkers at t=0
+        """
+        self.initial_group = None
+
+        # select seed state based on whether there is exactly one Spreader or Debunker
+        if nD == 1:
+            seed_state = 'S3'
+        elif nS == 1:
+            seed_state = 'S2'
+        else:
+            return
+
+        # get node ID of all nodes in the seed state
+        seed_nodes = [
+            node for node, state in self.node_states.items()
+            if state == seed_state
+        ]
+        # confirm that there is exactly one node in the seed state
+        if len(seed_nodes) != 1:
+            return
+
+        # get the group assignment of the initial Spreader or Debunker
+        self.initial_group = self.G.nodes[seed_nodes[0]].get('block')
+
+
     def reassign_state(self, state, node):
         """
         Reassign the initial single Spreader or Debunker to a specified node in the graph.

@@ -10,15 +10,17 @@ beta1 = np.zeros(9)
 beta1[0:3] = [0.34 / k, 1 / 24, 0.0009 / k]
 beta2 = np.array([0.02 / k, 0.02, 0.0009 / k, 0.0009 / k, 0.15 / k, 0.04, 0.2 / k, 0.4 / k, 0.0009 / k])
 
-def run_sim(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
+def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
     """
     Run the RDS simulation for a given set of network instances, simulation instances, stage, and initial state.
     Save results to npz file.
     
     Parameters
     ----------
-    n: ndarray
-        number of nodes in each state at t=0
+    nS: int
+        number of Spreaders at t=0
+    nD: int
+        number of Debunkers at t=0
     t: int
         number of sweeps over which to run the simulation
     stage: int
@@ -58,7 +60,7 @@ def run_sim(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
             G = nx.read_pajek(f)
 
         # extract the largest connected component of the graph
-        G = max(nx.connected_components(G), key=len)
+        G = G.subgraph(max(nx.connected_components(G), key=len)).copy()
 
         # repeat simulation jnstances for each network instance
         for j in range(jnstances):
@@ -66,21 +68,26 @@ def run_sim(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
             print(f'Running network {i}, simulation {j}')
             # write output path
             if model == 'ER' or model == 'BA' or model == 'REG':
-                output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+                output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
             elif model == 'SWSF':
-                output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+                output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             elif model == 'DCSB':
-                output = f'epidemics/data/{model}/{i}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+                output = f'epidemics/data/{model}/{i}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
         
             # run the RDS simulation
-            rds = RDS(G, beta, n, t)
+            rds = RDS(G, beta, nS, nD, t)
             rds.run()
 
             # save the results to a npz file
             os.makedirs(f'epidemics/data/{model}/{i}/{j}', exist_ok=True)
             np.savez_compressed(
                 output, 
-                state_nums=rds.state_nums
+                state_nums=rds.state_nums,
+                rumour_degree=rds.rumour_degree,
+                truth_degree=rds.truth_degree,
+                t_exit=rds.t_exit,
+                final_group_assignments=rds.final_group_assignments,
+                final_node_states=rds.node_states
                 )
 
             # save 100 spreader state if it exists
@@ -96,15 +103,17 @@ def run_sim(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstances=1):
                 os.makedirs(f'epidemics/data/{model}/100 spreaders', exist_ok=True)
                 np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
-def run_sim_jnstance(n, t, stage, model, N, p, q=None, K=None, instances=1, jnstance=0):
+def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance=0):
     """
     Run the RDS simulation for a given set of network instances, specific simulation instance, stage, and initial state.
     Save results to npz file.
     
     Parameters
     ----------
-    n: ndarray
-        number of nodes in each state at t=0
+    nS: int
+        number of Spreaders at t=0
+    nD: int
+        number of Debunkers at t=0
     t: int
         number of sweeps over which to run the simulation
     stage: int
@@ -137,19 +146,19 @@ def run_sim_jnstance(n, t, stage, model, N, p, q=None, K=None, instances=1, jnst
         # read in the network
         if model == 'ER' or model == 'BA' or model == 'REG':
             f = f'graphs/pajek/{model}/{i}/{N} {''.join(p.split('.'))}.net.gz'
-            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
         elif model == 'SWSF':
             f = f'graphs/pajek/{model}/{i}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
-            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
         elif model == 'DCSB':
             f = f'graphs/pajek/{model}/{i}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
-            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
 
         # run the RDS simulation
-        rds = RDS(G, beta, n, t)
+        rds = RDS(G, beta, nS, nD, t)
         rds.run()
 
         # save the results to a npz file
@@ -236,6 +245,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('-N', type=int, default=5000, help='network size')
     parser.add_argument('-n', nargs='+', type=int, default=[4999, 1, 0, 0, 0], help='number of nodes in each state at t=0')
+    parser.add_argument('-nS', type=int, default=1, help='number of Spreaders at t=0')
+    parser.add_argument('-nD', type=int, default=0, help='number of Debunkers at t=0')
     parser.add_argument('-t', type=int, default=2000, help='number of sweeps')
     parser.add_argument('-p', type=str, help='first graph input parameter')
     parser.add_argument('-q', type=str, help='second graph input parameter')
@@ -251,9 +262,9 @@ if __name__ == "__main__":
 
     if args.run:
         if args.specj:
-            run_sim_jnstance(args.n, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
+            run_sim_jnstance(args.nS, args.nD, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         elif args.randomspreader:
             run_sim_randomspreader(args.n, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         else:
-            run_sim(args.n, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
+            run_sim(args.nS, args.nD, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
     
