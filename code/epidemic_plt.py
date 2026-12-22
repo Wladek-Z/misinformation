@@ -128,9 +128,9 @@ def save_plot(filename):
     output_path.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(output_path, format='png')
 
-def inverse_crossover_time(state_nums):
+def inverse_crossover_time_S4(state_nums):
     """
-    Return the inverse time at which S_4 overtakes S_1.
+    Return the inverse time at which S4 overtakes S1.
 
     Parameters
     ----------
@@ -143,6 +143,27 @@ def inverse_crossover_time(state_nums):
         inverse time at which S_4 overtakes S_1, or 0 if it never does
     """
     crossing_times = np.flatnonzero(state_nums[:, 3] > state_nums[:, 0])
+    if crossing_times.size == 0:
+        return 0.0
+
+    crossover_time = crossing_times[0]
+    return 1.0 / crossover_time if crossover_time != 0 else 0.0
+
+def inverse_crossover_time_S5(state_nums):
+    """
+    Return the inverse time at which S5 overtakes S4.
+
+    Parameters
+    ----------
+    state_nums: ndarray
+        number of nodes in each state over time
+
+    Returns
+    -------
+    float
+        inverse time at which S_5 overtakes S_4, or 0 if it never does
+    """
+    crossing_times = np.flatnonzero(state_nums[:, 4] > state_nums[:, 3])
     if crossing_times.size == 0:
         return 0.0
 
@@ -169,12 +190,16 @@ def calculate_all_metrics(state_nums):
 
     metrics = {
         "R": state_nums[-1, 3],
-        "max_S": np.max(state_nums[:, 1]),
+        "max_S2": np.max(state_nums[:, 1]),
+        "max_S3": np.max(state_nums[:, 2]),
         "t_ext": len(state_nums),
-        "t_peak": np.argmax(state_nums[:, 1]),
-        "inv_tc": inverse_crossover_time(state_nums),
+        "t_peak_S2": np.argmax(state_nums[:, 1]),
+        "t_peak_S3": np.argmax(state_nums[:, 2]),
+        "inv_tc_S4": inverse_crossover_time_S4(state_nums),
+        "inv_tc_S5": inverse_crossover_time_S5(state_nums),
         "max_dS4": np.max(np.abs(np.diff(state_nums[:, 3]))),
-        "max_dS1": np.max(np.abs(np.diff(state_nums[:, 0])))
+        "max_dS1": np.max(np.abs(np.diff(state_nums[:, 0]))),
+        "max_dS5": np.max(np.abs(np.diff(state_nums[:, 4])))
     }
     return metrics
 
@@ -291,12 +316,15 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
     """
     # initialise arrays to store results
     R_list = np.empty((instances, jnstances))
-    max_S_list = np.empty((instances, jnstances))
+    max_S2_list = np.empty((instances, jnstances))
+    max_S3_list = np.empty((instances, jnstances))
     t_ext_list = np.empty((instances, jnstances))
-    t_peak_list = np.empty((instances, jnstances))
+    t_peak_S2_list = np.empty((instances, jnstances))
+    t_peak_S3_list = np.empty((instances, jnstances))
     inv_tc_list = np.empty((instances, jnstances))
     max_dS4_list = np.empty((instances, jnstances))
     max_dS1_list = np.empty((instances, jnstances))
+    max_dS5_list = np.empty((instances, jnstances))
 
     # number of bins for histograms
     NBINS = 20
@@ -311,12 +339,15 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
             metrics = calculate_all_metrics(state_fracs)
             # store metrics of interest
             R_list[i, j] = metrics["R"]
-            max_S_list[i, j] = metrics["max_S"]
+            max_S2_list[i, j] = metrics["max_S2"]
+            max_S3_list[i, j] = metrics["max_S3"]
             t_ext_list[i, j] = metrics["t_ext"]
-            t_peak_list[i, j] = metrics["t_peak"]
+            t_peak_S2_list[i, j] = metrics["t_peak_S2"]
+            t_peak_S3_list[i, j] = metrics["t_peak_S3"]
             inv_tc_list[i, j] = metrics["inv_tc"]
             max_dS4_list[i, j] = metrics["max_dS4"]
             max_dS1_list[i, j] = metrics["max_dS1"]
+            max_dS5_list[i, j] = metrics["max_dS5"]
 
     def plot(Y, ylabel, filename):
         """
@@ -366,12 +397,15 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
 
     # plot and save the results
     plot(R_list, 'final scope of rumour, $R$', f'{f}/R.png')
-    plot(max_S_list, r'max$(S_2)$', f'{f}/max_S.png')
+    plot(max_S2_list, r'max$(S_2)$', f'{f}/max_S2.png')
+    plot(max_S3_list, r'max$(S_3)$', f'{f}/max_S3.png')
     plot(t_ext_list, r'time to extinction, $t_{\mathrm{ext}}$', f'{f}/t_ext.png')
-    plot(t_peak_list, r'time to Spreader peak, $t_{\mathrm{peak}}$', f'{f}/t_peak.png')
+    plot(t_peak_S2_list, r'time to Spreader peak, $t_{\mathrm{peak}}$', f'{f}/t_peak_S2.png')
+    plot(t_peak_S3_list, r'time to Spreader peak, $t_{\mathrm{peak}}$', f'{f}/t_peak_S3.png')
     plot(inv_tc_list, r'inverse crossover time, $1/t_c$', f'{f}/inv_tc.png')
     plot(max_dS4_list, r'max$(|dS_4/dt|)$', f'{f}/max_dS4.png')
     plot(max_dS1_list, r'max$(|dS_1/dt|)$', f'{f}/max_dS1.png')
+    plot(max_dS5_list, r'max$(|dS_5/dt|)$', f'{f}/max_dS5.png')
 
 def plot_randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, instances=1, jnstances=1, i_rs=0, j_rs=1):
     """
@@ -925,7 +959,141 @@ def plot_results_2d_stage1(model, N, stage, nS, nD, p_file, q_file, K=None, inst
     plot(max_dS4_list, 'max$(|dS_4/dt|)$', f'{f}/max_dS4.png')
     plot(max_dS1_list, 'max$(|dS_1/dt|)$', f'{f}/max_dS1.png')
     plot(R_var_list, r'$(\langle R^2 \rangle - \langle R \rangle^2)/N$', f'{f}/R_var.png')
-        
+
+
+def plot_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1):
+    """
+    Plot the results of epidemic simulations, showing the means and standard errors on the mean split by outbreak vs epidemic outcomes, as a function of average degree.
+
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    N: int
+        network size
+    stage: int
+        stage of the rumour life-cycle
+    nS: int
+        number of initial spreaders
+    nD: int
+        number of initial debunkers
+    p_file: str
+        file with list of graph input parameters
+    instance: int, default=0
+        instance of the network to use
+    jnstances: int, default=1
+        number of instances of the simulation to use
+    """
+    # read graph parameters
+    p_list = np.loadtxt(p_file, dtype=str)
+
+    # initialise arrays to store results for each graph parameter and outcome (outbreak vs epidemic)
+    R_means = np.empty((2, len(p_list)))
+    R_errs = np.empty((2, len(p_list)))
+    max_S2_means = np.empty((2, len(p_list)))
+    max_S2_errs = np.empty((2, len(p_list)))
+    max_S3_means = np.empty((2, len(p_list)))
+    max_S3_errs = np.empty((2, len(p_list)))
+    t_ext_means = np.empty((2, len(p_list)))
+    t_ext_errs = np.empty((2, len(p_list)))
+    t_peak_S2_means = np.empty((2, len(p_list)))
+    t_peak_S2_errs = np.empty((2, len(p_list)))
+    t_peak_S3_means = np.empty((2, len(p_list)))
+    t_peak_S3_errs = np.empty((2, len(p_list)))
+    inv_tc_S4_list = np.empty((2, len(p_list)))
+    inv_tc_S4_errs = np.empty((2, len(p_list)))
+    inv_tc_S5_list = np.empty((2, len(p_list)))
+    inv_tc_S5_errs = np.empty((2, len(p_list)))
+    max_dS4_list = np.empty((2, len(p_list)))
+    max_dS4_errs = np.empty((2, len(p_list)))
+    max_dS1_list = np.empty((2, len(p_list)))
+    max_dS1_errs = np.empty((2, len(p_list)))
+    max_dS5_list = np.empty((2, len(p_list)))
+    max_dS5_errs = np.empty((2, len(p_list)))
+
+    # iterate over graph parameters
+    for i, p, in enumerate(p_list):
+        # create arrays to store results for each instance of the simulation
+        R_list = np.empty(jnstances)
+        max_S2_list = np.empty(jnstances)
+        max_S3_list = np.empty(jnstances)
+        t_ext_list = np.empty(jnstances)
+        t_peak_S2_list = np.empty(jnstances)
+        t_peak_S3_list = np.empty(jnstances)
+        inv_tc_S4_list = np.empty(jnstances)
+        inv_tc_S5_list = np.empty(jnstances)
+        max_dS4_list = np.empty(jnstances)
+        max_dS1_list = np.empty(jnstances)
+        max_dS5_list = np.empty(jnstances)
+        # read in results for each instance of the simulation
+        for j in range(jnstances):
+            # load in simulation results
+            state_nums = read_data(model, N, stage, nS, nD, p, instance=instance, jnstance=j)
+            # calculate metrics
+            metrics = calculate_all_metrics(state_nums)
+            # store metrics of interest
+            R_list[j] = metrics["R"]
+            max_S2_list[j] = metrics["max_S2"]
+            max_S3_list[j] = metrics["max_S3"]
+            t_ext_list[j] = metrics["t_ext"]
+            t_peak_S2_list[j] = metrics["t_peak_S2"]
+            t_peak_S3_list[j] = metrics["t_peak_S3"]
+            inv_tc_S4_list[j] = metrics["inv_tc_S4"]
+            inv_tc_S5_list[j] = metrics["inv_tc_S5"]
+            max_dS4_list[j] = metrics["max_dS4"]
+            max_dS1_list[j] = metrics["max_dS1"]
+            max_dS5_list[j] = metrics["max_dS5"]
+        # split results into outbreak vs epidemic outcomes
+        outbreak_mask = R_list <= R_cutoff
+        epidemic_mask = R_list > R_cutoff
+        # calculate means and standard errors for outbreak outcomes
+        if np.sum(outbreak_mask) > 1:
+            R_means[0, i] = np.mean(R_list[outbreak_mask])
+            R_errs[0, i] = np.std(R_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            max_S2_means[0, i] = np.mean(max_S2_list[outbreak_mask])
+            max_S2_errs[0, i] = np.std(max_S2_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            max_S3_means[0, i] = np.mean(max_S3_list[outbreak_mask])
+            max_S3_errs[0, i] = np.std(max_S3_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            t_ext_means[0, i] = np.mean(t_ext_list[outbreak_mask])
+            t_ext_errs[0, i] = np.std(t_ext_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            t_peak_S2_means[0, i] = np.mean(t_peak_S2_list[outbreak_mask])
+            t_peak_S2_errs[0, i] = np.std(t_peak_S2_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            t_peak_S3_means[0, i] = np.mean(t_peak_S3_list[outbreak_mask])
+            t_peak_S3_errs[0, i] = np.std(t_peak_S3_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            inv_tc_S4_list[0, i] = np.mean(inv_tc_S4_list[outbreak_mask])
+            inv_tc_S4_errs[0, i] = np.std(inv_tc_S4_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            inv_tc_S5_list[0, i] = np.mean(inv_tc_S5_list[outbreak_mask])
+            inv_tc_S5_errs[0, i] = np.std(inv_tc_S5_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            max_dS4_list[0, i] = np.mean(max_dS4_list[outbreak_mask])
+            max_dS4_errs[0, i] = np.std(max_dS4_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            max_dS1_list[0, i] = np.mean(max_dS1_list[outbreak_mask])
+            max_dS1_errs[0, i] = np.std(max_dS1_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+            max_dS5_list[0, i] = np.mean(max_dS5_list[outbreak_mask])
+            max_dS5_errs[0, i] = np.std(max_dS5_list[outbreak_mask], ddof=1) / np.sqrt(np.sum(outbreak_mask))
+        # calculate means and standard errors for epidemic outcomes
+        if np.sum(epidemic_mask) > 1:
+            R_means[1, i] = np.mean(R_list[epidemic_mask])
+            R_errs[1, i] = np.std(R_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            max_S2_means[1, i] = np.mean(max_S2_list[epidemic_mask])
+            max_S2_errs[1, i] = np.std(max_S2_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            max_S3_means[1, i] = np.mean(max_S3_list[epidemic_mask])
+            max_S3_errs[1, i] = np.std(max_S3_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            t_ext_means[1, i] = np.mean(t_ext_list[epidemic_mask])
+            t_ext_errs[1, i] = np.std(t_ext_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            t_peak_S2_means[1, i] = np.mean(t_peak_S2_list[epidemic_mask])
+            t_peak_S2_errs[1, i] = np.std(t_peak_S2_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            t_peak_S3_means[1, i] = np.mean(t_peak_S3_list[epidemic_mask])
+            t_peak_S3_errs[1, i] = np.std(t_peak_S3_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            inv_tc_S4_list[1, i] = np.mean(inv_tc_S4_list[epidemic_mask])
+            inv_tc_S4_errs[1, i] = np.std(inv_tc_S4_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            inv_tc_S5_list[1, i] = np.mean(inv_tc_S5_list[epidemic_mask])
+            inv_tc_S5_errs[1, i] = np.std(inv_tc_S5_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            max_dS4_list[1, i] = np.mean(max_dS4_list[epidemic_mask])
+            max_dS4_errs[1, i] = np.std(max_dS4_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            max_dS1_list[1, i] = np.mean(max_dS1_list[epidemic_mask])
+            max_dS1_errs[1, i] = np.std(max_dS1_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
+            max_dS5_list[1, i] = np.mean(max_dS5_list[epidemic_mask])
+            max_dS5_errs[1, i] = np.std(max_dS5_list[epidemic_mask], ddof=1) / np.sqrt(np.sum(epidemic_mask))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

@@ -2,8 +2,70 @@ import numpy as np
 import os
 import argparse
 from contextlib import redirect_stdout
+from numba import njit
+import pandas as pd
 
-R_epidemic = 12
+R_cutoff = 12
+
+@njit
+def jackknife(R, R_variability):
+    """
+    Compute the standard error via the jackknife method.
+    
+    Parameters
+    ----------
+    R: ndarray
+        array of final fractions of rumour stiflers
+    R_variability: float
+        variability of R
+    
+    Returns
+    -------
+    float
+        jackknife standard error of R
+    """
+    n = len(R)
+    if n < 2:
+        return np.nan
+
+    R_jack = np.empty(n - 1)
+    R_var_jack = np.empty(n)
+
+    for i in range(n):
+        for j in range(n - 1):
+            if j < i:
+                R_jack[j] = R[j]
+            else:
+                R_jack[j] = R[j+1]
+
+        R_var_jack[i] = get_R_variability(R_jack)
+
+    mean_R_var_jack = np.mean(R_var_jack)
+    return np.sqrt((n - 1) / n * np.sum(
+        (R_var_jack - mean_R_var_jack) ** 2
+    ))
+
+@njit
+def get_R_variability(R):
+    """
+    Calculate the variability of R as the square root of the variance divided by the mean.
+
+    Parameters
+    ----------
+    R: ndarray
+        array of R values
+    
+    Returns
+    -------
+    float
+        variability of R, or NaN if there are fewer than two samples or if the mean is zero
+    """
+    if len(R) < 2:
+        return np.nan
+    mean_R = np.mean(R)
+    if mean_R == 0:
+        return np.nan
+    return np.sqrt(np.mean(R**2) - mean_R**2) / mean_R
 
 def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0, initcon=None):
     """
@@ -56,21 +118,18 @@ def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0
         else:
             f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
 
-    # Load legacy fractions and newer state counts in a consistent format.
+    # load state numbers
     with np.load(f, allow_pickle=False) as data:
-        key = 'state_nums' if 'state_nums' in data.files else 'state_fracs'
-        state_data = np.asarray(data[key], dtype=float).copy()
+        # return nan for simulations that did not run successfully
+        if data['state_nums'] is np.nan:
+            return np.nan
+        state_nums = np.asarray(data['state_nums'], dtype=float).copy()
 
-    row_totals = state_data.sum(axis=1)
-    median_total = np.median(row_totals)
-    if np.isclose(median_total, 1.0, rtol=1e-3, atol=1e-3):
-        state_data *= N
+    return state_nums
 
-    return state_data
-
-def inverse_crossover_time(state_nums):
+def inverse_crossover_time_S4(state_nums):
     """
-    Return the inverse time at which S_4 overtakes S_1.
+    Return the inverse time at which S4 overtakes S1.
 
     Parameters
     ----------
@@ -83,6 +142,27 @@ def inverse_crossover_time(state_nums):
         inverse time at which S_4 overtakes S_1, or 0 if it never does
     """
     crossing_times = np.flatnonzero(state_nums[:, 3] > state_nums[:, 0])
+    if crossing_times.size == 0:
+        return 0.0
+
+    crossover_time = crossing_times[0]
+    return 1.0 / crossover_time if crossover_time != 0 else 0.0
+
+def inverse_crossover_time_S5(state_nums):
+    """
+    Return the inverse time at which S5 overtakes S4.
+
+    Parameters
+    ----------
+    state_nums: ndarray
+        number of nodes in each state over time
+
+    Returns
+    -------
+    float
+        inverse time at which S_5 overtakes S_4, or 0 if it never does
+    """
+    crossing_times = np.flatnonzero(state_nums[:, 4] > state_nums[:, 3])
     if crossing_times.size == 0:
         return 0.0
 
@@ -109,12 +189,16 @@ def calculate_all_metrics(state_nums):
 
     metrics = {
         "R": state_nums[-1, 3],
-        "max_S": np.max(state_nums[:, 1]),
+        "max_S2": np.max(state_nums[:, 1]),
+        "max_S3": np.max(state_nums[:, 2]),
         "t_ext": len(state_nums),
-        "t_peak": np.argmax(state_nums[:, 1]),
-        "inv_tc": inverse_crossover_time(state_nums),
+        "t_peak_S2": np.argmax(state_nums[:, 1]),
+        "t_peak_S3": np.argmax(state_nums[:, 2]),
+        "inv_tc_S4": inverse_crossover_time_S4(state_nums),
+        "inv_tc_S5": inverse_crossover_time_S5(state_nums),
         "max_dS4": np.max(np.abs(np.diff(state_nums[:, 3]))),
-        "max_dS1": np.max(np.abs(np.diff(state_nums[:, 0])))
+        "max_dS1": np.max(np.abs(np.diff(state_nums[:, 0]))),
+        "max_dS5": np.max(np.abs(np.diff(state_nums[:, 4])))
     }
     return metrics
 
@@ -223,6 +307,328 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
                     f"{format_std_ratio(fixed_results[name][group], true_random_results[name][group])}"
                 )
 
+def read_avg_degree(model, instance, N, p, q=None, K=None):
+    """
+    Read in the average degree for a given network model and parameter.
+
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    instance: int
+        instance of the network to use
+    N: int
+        network size
+    p: float
+        network parameter
+    q: float, optional
+        second network parameter
+    K: int, optional
+        number of groups for DCSB networks
+
+    Returns
+    -------
+    float
+        average degree of the network
+    """
+    # resolve filepath to network structure data
+    if model == 'ER' or model == 'BA' or model == 'REG':
+        f = f'graphs/data/{model}/uncombined/{N} {''.join(p.split('.'))}.txt'
+    elif model == 'SWSF':
+        f = f'graphs/data/{model}/uncombined/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.txt'
+    else:
+        f = f'graphs/data/{model}/uncombined/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.txt'
+    
+    # read the row corresponding to the instance of the network
+    graph_data = pd.read_csv(f, delimiter=',', usecols=['avg_k'])
+    k = graph_data.iloc[instance]['avg_k']
+
+    # return the average degree as a float
+    return float(k)
+
+def read_avg_CorQ(model, instance, N, p, q=None, K=None):
+    """
+    Read in the average clustering coefficient or modularity for a given network model and parameter.
+
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    instance: int
+        instance of the network to use
+    N: int
+        network size
+    p: float
+        network parameter
+    q: float, optional
+        second network parameter
+    K: int, optional
+        number of groups for DCSB networks
+
+    Returns
+    -------
+    float
+        average clustering coefficient or modularity of the network
+    """
+    # resolve filepath to network structure data
+    if model == 'SWSF':
+        f = f'graphs/data/{model}/uncombined/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.txt'
+        metric = 'avg_cc'
+    else:
+        f = f'graphs/data/{model}/uncombined/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.txt'
+        metric = 'modularity'
+    
+    # read the row corresponding to the instance of the network
+    graph_data = pd.read_csv(f, delimiter=',', usecols=[metric])
+    CorQ = graph_data.iloc[instance][metric]
+
+    # return the average clustering coefficient or modularity as a float
+    return float(CorQ)
+    
+def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1):
+    """
+    Get epidemic results as a function of average degree, split by outcome.
+
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    N: int
+        network size
+    stage: int
+        stage of the rumour life-cycle
+    nS: int
+        number of initial spreaders
+    nD: int
+        number of initial debunkers
+    p_file: str
+        file with list of graph input parameters
+    instance: int, default=0
+        instance of the network to use
+    jnstances: int, default=1
+        number of instances of the simulation to use
+    """
+    # read graph parameters and sort numerically
+    p_list = np.loadtxt(p_file, dtype=str)
+    p_list = np.atleast_1d(p_list)
+    p_list = sorted(p_list, key=float)
+
+    # initialise tuple of metric names
+    metric_names = (
+        "R", "max_S2", "max_S3", "t_ext", "t_peak_S2", "t_peak_S3",
+        "inv_tc_S4", "inv_tc_S5", "max_dS4", "max_dS1", "max_dS5"
+    )
+    # initialise arrays to store results
+    metric_means = {
+        name: np.full((2, len(p_list)), np.nan) for name in metric_names
+    }
+    metric_errs = {
+        name: np.full((2, len(p_list)), np.nan) for name in metric_names
+    }
+    frac_epidemics = np.full(len(p_list), np.nan)
+    R_variability = np.full(len(p_list), np.nan)
+    R_variability_errs = np.full(len(p_list), np.nan)
+    avg_degree = np.empty(len(p_list))
+
+    # iterate over graph parameters
+    for i, p in enumerate(p_list):
+        # obtain average degree corresponding to this graph parameter
+        avg_degree[i] = read_avg_degree_1d(model, instance, N, p)
+
+        # initialise list to store results over simulation instances
+        samples = {name: np.empty(jnstances) for name in metric_names}
+
+        # iterate over simulation instances
+        for j in range(jnstances):
+            # read in state numbers
+            state_nums = read_data(model, N, stage, nS, nD, p, instance=instance, jnstance=j)
+            # leave blank if the simulation did not run successfully
+            if state_nums is np.nan:
+                break
+            # calculate all metrics
+            metrics = calculate_all_metrics(state_nums)
+            # store metrics in the samples dictionary
+            for name in metric_names:
+                samples[name][j] = metrics[name]
+        
+        # leave all metrics as NaN if the simulation did not run successfully
+        if state_nums is np.nan:
+            continue
+
+        R = samples["R"]
+        # split results into outbreak vs epidemic outcomes based on R_cutoff
+        outbreak_mask = R <= R_cutoff
+        epidemic_mask = R > R_cutoff
+        for group, mask in enumerate((outbreak_mask, epidemic_mask)):
+            count = np.sum(mask)
+            if count > 1:
+                for name in metric_names:
+                    values = samples[name][mask]
+                    metric_means[name][group, i] = np.mean(values)
+                    metric_errs[name][group, i] = (np.std(values, ddof=1) / np.sqrt(count))
+
+        # calculate fraction of epidemics and variability of R, including Jackknife error
+        frac_epidemics[i] = np.mean(epidemic_mask)
+        R_variability[i] = get_R_variability(R)
+        R_variability_errs[i] = jackknife(R, R_variability[i])
+
+    # resolve filepath to output results
+    output = f'epidemics/results/{model}/{instance}'
+    os.makedirs(output, exist_ok=True)
+    output_file = f'{output}/{N} {''.join(p_file.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+
+    # save results to file
+    results = {
+        "avg_degree": avg_degree,
+        "frac_epidemics": frac_epidemics,
+        "R_variability": R_variability,
+        "R_variability_errs": R_variability_errs,
+    }
+    mean_keys = {
+        "R": "R_means",
+        "max_S2": "max_S2_means",
+        "max_S3": "max_S3_means",
+        "t_ext": "t_ext_means",
+        "t_peak_S2": "t_peak_S2_means",
+        "t_peak_S3": "t_peak_S3_means",
+        "inv_tc_S4": "inv_tc_S4_list",
+        "inv_tc_S5": "inv_tc_S5_list",
+        "max_dS4": "max_dS4_list",
+        "max_dS1": "max_dS1_list",
+        "max_dS5": "max_dS5_list",
+    }
+    for name in metric_names:
+        results[mean_keys[name]] = metric_means[name]
+        results[f"{name}_errs"] = metric_errs[name]
+
+    np.savez_compressed(output_file, **results)
+
+def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instance=0, jnstances=1):
+    """
+    Get epidemic results on a p-by-q grid, with average degree averaged over q.
+    Metric means are split by outbreak vs epidemic outcomes.
+
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    N: int
+        network size
+    stage: int
+        stage of the rumour life-cycle
+    nS: int
+        number of initial spreaders
+    nD: int
+        number of initial debunkers
+    p_file: str
+        file with list of first graph input parameters
+    q_file: str
+        file with list of second graph input parameters
+    K: int, optional
+        number of groups for DCSBM networks
+    instance: int, default=0
+        instance of the network to use
+    jnstances: int, default=1
+        number of instances of the simulation to use
+    """
+    # read graph parameters and sort them numerically
+    p_list = np.unique(np.loadtxt(p_file, dtype=str))
+    q_list = np.unique(np.loadtxt(q_file, dtype=str))
+    p_list = sorted(p_list, key=float)
+    q_list = sorted(q_list, key=float)
+
+    # initialise arrays to store results for each graph parameter and outcome (outbreak vs epidemic)
+    grid_shape = (len(p_list), len(q_list))
+    metric_names = (
+        "R", "max_S2", "max_S3", "t_ext", "t_peak_S2", "t_peak_S3",
+        "inv_tc_S4", "inv_tc_S5", "max_dS4", "max_dS1", "max_dS5"
+    )
+    metric_means = {
+        name: np.full((2, *grid_shape), np.nan) for name in metric_names
+    }
+    frac_epidemics = np.full(grid_shape, np.nan)
+    R_variability = np.full(grid_shape, np.nan)
+    avg_degree_by_q = np.empty(grid_shape)
+    avg_CorQ_by_p = np.empty(grid_shape)
+
+    # iterate over graph parameter p
+    for i, p in enumerate(p_list):
+        # iterate over graph parameter q
+        for j, q in enumerate(q_list):
+            # read in average degree 
+            avg_degree_by_q[i, j] = read_avg_degree(model, instance, N, p, q, K)
+            samples = {name: np.empty(jnstances) for name in metric_names}
+            # read in average clustering coefficient or modularity 
+            avg_CorQ_by_p[i, j] = read_avg_CorQ(model, instance, N, p, q, K)
+
+            # iterate over each instance of the simulation
+            for k in range(jnstances):
+                state_nums = read_data(model, N, stage, nS, nD, p, q, K, instance=instance, jnstance=k)
+                # leave blank if the simulation did not run successfully
+                if state_nums is np.nan:
+                    break
+                # calculate all metrics
+                metrics = calculate_all_metrics(state_nums)
+                # store metrics in the samples dictionary
+                for name in metric_names:
+                    samples[name][k] = metrics[name]
+            
+            # leave all metrics as NaN if the simulation did not run successfully
+            if state_nums is np.nan:
+                continue
+
+            R = samples["R"]
+            # split results into outbreak vs epidemic outcomes based on R_cutoff
+            outbreak_mask = R <= R_cutoff
+            epidemic_mask = R > R_cutoff
+            for group, mask in enumerate((outbreak_mask, epidemic_mask)):
+                count = np.sum(mask)
+                if count > 0:
+                    for name in metric_names:
+                        values = samples[name][mask]
+                        metric_means[name][group, i, j] = np.mean(values)
+
+            # calculate fraction of epidemics and variability of R
+            frac_epidemics[i, j] = np.mean(epidemic_mask)
+            R_variability[i, j] = get_R_variability(R)
+
+    # average the average degree over q for each p
+    avg_degree = np.mean(avg_degree_by_q, axis=1)
+    # average the average clustering coefficient or modularity over p for each q
+    avg_CorQ = np.mean(avg_CorQ_by_p, axis=0)
+
+    # resolve filepath to output results
+    output = f'epidemics/results/{model}/{instance}'
+    os.makedirs(output, exist_ok=True)
+    output_file = (
+        f'{output}/{N} {''.join(p_file.split('.'))} '
+        f'{''.join(q_file.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+    )
+
+    # save results to file
+    results = {
+        "avg_CorQ": avg_CorQ,
+        "avg_degree": avg_degree,
+        "frac_epidemics": frac_epidemics,
+        "R_variability": R_variability,
+    }
+    mean_keys = {
+        "R": "R_means",
+        "max_S2": "max_S2_means",
+        "max_S3": "max_S3_means",
+        "t_ext": "t_ext_means",
+        "t_peak_S2": "t_peak_S2_means",
+        "t_peak_S3": "t_peak_S3_means",
+        "inv_tc_S4": "inv_tc_S4_list",
+        "inv_tc_S5": "inv_tc_S5_list",
+        "max_dS4": "max_dS4_list",
+        "max_dS1": "max_dS1_list",
+        "max_dS5": "max_dS5_list",
+    }
+    for name in metric_names:
+        results[mean_keys[name]] = metric_means[name]
+
+    np.savez_compressed(output_file, **results)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

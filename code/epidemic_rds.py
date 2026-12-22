@@ -42,10 +42,7 @@ class RDS():
         # get size of graph
         self.N = G.number_of_nodes()
 
-        # check for valid input
-        #if np.sum(n) != self.N:
-        #    raise ValueError("The sum of the initial state counts must equal the number of nodes in the graph.")
-
+        # initialise the node states
         if initial_state is None:
             # assign initial states to nodes based number of initial Spreaders (stage 1 simulation)
             self.assign_node_states_stage1(nS)
