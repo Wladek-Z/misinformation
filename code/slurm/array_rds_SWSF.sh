@@ -16,4 +16,4 @@ y=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter_files/SWSF mu.txt")
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate mphys
 
-python ./code/epidemic_sim.py -N $N -p $x -q $y -m SWSF --run -s $s -i 1 -j 100
+python ./code/epidemic_sim.py -N $N -p $x -q $y -m SWSF --run -s $s -i 1 -j 100 --save100

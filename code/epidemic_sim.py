@@ -131,6 +131,76 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
                 os.makedirs(f'epidemics/data/{model}/100 spreaders', exist_ok=True)
                 np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
+def run_sim_save100spreaders(nS, nD, t, model, N, p, q=None, K=None, instances=1, jnstances=1):
+    """
+    Run the RDS simulation for a given set of network instances and simulation instances in stage 1. Function to only save the 100 spreader state if it exists, ignoring remaining results.
+    
+    Parameters
+    ----------
+    nS: int
+        number of Spreaders at t=0
+    nD: int
+        number of Debunkers at t=0
+    t: int
+        number of sweeps over which to run the simulation
+    model: str
+        network model to use
+    N: int
+        network size
+    p: float
+        first parameter for the network model
+    q: float, optional
+        second parameter for the network model
+    K: int, optional
+        number of groups for the DCSB model
+    instances: int, default=1
+        instances of the network to use
+    jnstances: int, default=1
+        instances of the simulation to run for each network
+    """
+    # select parameters based on stage
+    beta = beta1
+
+    # simulate over each instance
+    for i in range(instances):
+        # read in the network
+        if model == 'ER' or model == 'BA' or model == 'REG':
+            f = f'graphs/pajek/{model}/{i}/{N} {''.join(p.split('.'))}.net.gz'
+            G = nx.read_pajek(f)
+        elif model == 'SWSF':
+            f = f'graphs/pajek/{model}/{i}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
+            G = nx.read_pajek(f)
+        elif model == 'DCSB':
+            f = f'graphs/pajek/{model}/{i}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
+            G = nx.read_pajek(f)
+
+        # extract the largest connected component of the graph
+        G = G.subgraph(max(nx.connected_components(G), key=len)).copy()
+
+        # repeat simulation jnstances for each network instance
+        for j in range(jnstances):
+            # print status
+            print(f'Running network {i}, simulation {j}')
+            
+            # set up RDS simulation object with default initial state
+            rds = RDS(G, beta, nS, nD, t)
+
+            # run the RDS simulation
+            rds.run()
+
+            # save 100 spreader state if it exists
+            if rds.node_states_100spreaders is not None:
+                # define output filepath
+                if model == 'ER' or model == 'BA' or model == 'REG':
+                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))}'
+                elif model == 'SWSF':
+                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                elif model == 'DCSB':
+                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                # save the state of the system upon reaching exactly 100 spreaders
+                os.makedirs(f'epidemics/data/{model}/100 spreaders', exist_ok=True)
+                np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
+
 def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance=0):
     """
     Run the RDS simulation for a given set of network instances, specific simulation instance, stage, and initial state.
@@ -317,6 +387,7 @@ if __name__ == "__main__":
     parser.add_argument('--specj', action='store_true', help='run the simulation for a specific jnstance')
     parser.add_argument('--randomspreader', action='store_true', help='run the simulations using the same random initial Spreader node each time')
     parser.add_argument('--run', action='store_true', help='run the simulation')
+    parser.add_argument('--save100', action='store_true', help='run the simulation and save only the 100 spreader state if it exists')
     args = parser.parse_args()
 
     if args.run:
@@ -324,6 +395,9 @@ if __name__ == "__main__":
             run_sim_jnstance(args.nS, args.nD, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         elif args.randomspreader:
             run_sim_randomspreader(args.n, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
+        elif args.save100:
+            run_sim_save100spreaders(args.nS, args.nD, args.t, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         else:
             run_sim(args.nS, args.nD, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
+        
     

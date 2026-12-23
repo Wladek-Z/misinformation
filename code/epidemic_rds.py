@@ -144,6 +144,10 @@ class RDS():
 
         # iterate over the number of sweeps
         for sweep in range(1, self.t):
+            # count the number of S2 nodes before the sweep
+            previous_S2_count = sum(
+                state == 'S2' for state in self.node_states.values()
+            )
             # create a copy of the current node states to update
             new_node_states = self.node_states.copy()
 
@@ -169,6 +173,9 @@ class RDS():
 
             # update the node states for this sweep
             self.node_states = new_node_states
+            current_S2_count = sum(
+                state == 'S2' for state in self.node_states.values()
+            )
 
             # update the state numbers for this sweep
             self.state_nums[sweep] = [
@@ -191,12 +198,17 @@ class RDS():
                     self.t_exit = sweep
 
             # check if there are zero spreaders remaining
-            if sum(state == 'S2' for state in self.node_states.values()) == 0:
+            if current_S2_count == 0:
                 # truncate the state_nums array to the current sweep and break the simulation
                 self.state_nums = self.state_nums[:sweep + 1]
                 break
-            # save the state of the system upon reaching exactly 100 spreaders (in stage 1 simulations only)
-            elif (sum(state == 'S2' for state in self.node_states.values()) == 100) and (sum(state == 'S3' for state in self.node_states.values()) == 0) and (self.node_states_100spreaders is None):
+            # save the first completed sweep that crosses the 100-spreader threshold
+            elif (
+                previous_S2_count < 100
+                and current_S2_count >= 100
+                and sum(state == 'S3' for state in self.node_states.values()) == 0
+                and self.node_states_100spreaders is None
+            ):
                 self.node_states_100spreaders = self.node_states.copy()
 
         # obtain the group assignment of each node in the final state of the simulation
