@@ -433,7 +433,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
     # iterate over graph parameters
     for i, p in enumerate(p_list):
         # obtain average degree corresponding to this graph parameter
-        avg_degree[i] = read_avg_degree_1d(model, instance, N, p)
+        avg_degree[i] = read_avg_degree(model, instance, N, p)
 
         # initialise list to store results over simulation instances
         samples = {name: np.empty(jnstances) for name in metric_names}
@@ -475,7 +475,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
     # resolve filepath to output results
     output = f'epidemics/results/{model}/{instance}'
     os.makedirs(output, exist_ok=True)
-    output_file = f'{output}/{N} {''.join(p_file.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+    output_file = f'{output}/{N} stage{stage} nS{nS} nD{nD}.npz'
 
     # save results to file
     results = {
@@ -600,10 +600,10 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
     # resolve filepath to output results
     output = f'epidemics/results/{model}/{instance}'
     os.makedirs(output, exist_ok=True)
-    output_file = (
-        f'{output}/{N} {''.join(p_file.split('.'))} '
-        f'{''.join(q_file.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
-    )
+    if model == 'DCSB':
+        output_file = (f'{output}/{N} {K} stage{stage} nS{nS} nD{nD}.npz')
+    else:
+        output_file = (f'{output}/{N} stage{stage} nS{nS} nD{nD}.npz')
 
     # save results to file
     results = {
@@ -640,12 +640,18 @@ if __name__ == "__main__":
     parser.add_argument('-s', type=int, choices=[1, 2], help='stage of the rumour life-cycle')
     parser.add_argument('-nS', type=int, default=1, help='number of initial spreaders')
     parser.add_argument('-nD', type=int, default=0, help='number of initial debunkers')
-    parser.add_argument('-i', type=int, default=1, help='number of network instances to use')
-    parser.add_argument('-j', type=int, default=1, help='number of simulation instances per network')
+    parser.add_argument('-i', type=int, default=0, help='number of network instance/s to use')
+    parser.add_argument('-j', type=int, default=100, help='number of simulation instances per network')
     parser.add_argument('-irs', type=int, default=0, help='instance of the network used in randomspreader')
     parser.add_argument('-jrs', type=int, default=1, help='instances of the simulation used in randomspreader')
     parser.add_argument('--randomspreader', action='store_true', help='plot variability of results for fixed random spreader')
+    parser.add_argument('--results', action='store_true', help='calculate and save epidemic results')
     args = parser.parse_args()
 
     if args.randomspreader:
         randomspreader_variability(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i, args.j, args.irs, args.jrs)
+    elif args.results:
+        if args.m in ['ER', 'BA', 'REG']:
+            statenum_results_1d(args.m, args.N, args.s, args.nS, args.nD, args.p, args.i, args.j)
+        elif args.m in ['SWSF', 'DCSB']:
+            statenum_results_2d(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i, args.j)

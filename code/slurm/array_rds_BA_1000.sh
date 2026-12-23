@@ -9,10 +9,10 @@
 #######################################
 
 N=5000
-s=1
+s=2
 x=$(sed -n -e "$SLURM_ARRAY_TASK_ID p" "parameter_files/1000.txt")
 
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate mphys
 
-python ./code/epidemic_sim.py -N $N -p 15 -m BA --run -s $s -i 10 -j $x --specj -n 4999 1 0 0 0
+python ./code/epidemic_sim.py -N $N -p 15 -m BA --run -s $s -i 1 -j $x --specj -nS 100 -nD 1

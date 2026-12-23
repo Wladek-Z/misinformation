@@ -45,6 +45,28 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
         beta = beta1
     elif stage == 2:
         beta = beta2
+        # read in initial state from file
+        if model == 'ER' or model == 'BA' or model == 'REG':
+            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
+            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
+        elif model == 'SWSF':
+            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+        elif model == 'DCSB':
+            f = f'epidemics/data/{model}/{nS} spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'epidemics/data/{model}/0/0/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+        # check if the file exists
+        if not os.path.exists(f):
+            # save null result to npz file
+            os.makedirs(f'epidemics/data/{model}/0/0', exist_ok=True)
+            np.savez_compressed(output, state_nums=np.nan)
+            # exit the function
+            print(f'No stage 1 simulations reached {nS} spreaders for {model} with N={N}, p={p}, q={q}, K={K}')
+            return
+        else:
+            # load initial state from file
+            with np.load(f, allow_pickle=True) as data:
+                initial_state = data['node_states'].item()
 
     # simulate over each instance
     for i in range(instances):
@@ -73,9 +95,15 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
                 output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             elif model == 'DCSB':
                 output = f'epidemics/data/{model}/{i}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
-        
+
+            if stage == 2:
+                # set up RDS simulation object with initial state from stage 1
+                rds = RDS(G, beta, nS, nD, t, initial_state=initial_state)
+            else:
+                # set up RDS simulation object with default initial state
+                rds = RDS(G, beta, nS, nD, t)
+
             # run the RDS simulation
-            rds = RDS(G, beta, nS, nD, t)
             rds.run()
 
             # save the results to a npz file
@@ -138,6 +166,28 @@ def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1,
         beta = beta1
     elif stage == 2:
         beta = beta2
+        # read in initial state from file
+        if model == 'ER' or model == 'BA' or model == 'REG':
+            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
+            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
+        elif model == 'SWSF':
+            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+        elif model == 'DCSB':
+            f = f'epidemics/data/{model}/{nS} spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'epidemics/data/{model}/0/0/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+        # check if the file exists
+        if not os.path.exists(f):
+            # save null result to npz file
+            os.makedirs(f'epidemics/data/{model}/0/0', exist_ok=True)
+            np.savez_compressed(output, state_nums=np.nan)
+            # exit the function
+            print(f'No stage 1 simulations reached {nS} spreaders for {model} with N={N}, p={p}, q={q}, K={K}')
+            return
+        else:
+            # load initial state from file
+            with np.load(f, allow_pickle=True) as data:
+                initial_state = data['node_states'].item()
 
     # simulate over each instance
     for i in range(instances):
@@ -157,8 +207,17 @@ def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1,
             output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
 
+        # extract the largest connected component of the graph
+        G = G.subgraph(max(nx.connected_components(G), key=len)).copy()
+
+        if stage == 2:
+            # set up RDS simulation object with initial state from stage 1
+            rds = RDS(G, beta, nS, nD, t, initial_state=initial_state)
+        else:
+            # set up RDS simulation object with default initial state
+            rds = RDS(G, beta, nS, nD, t)
+
         # run the RDS simulation
-        rds = RDS(G, beta, nS, nD, t)
         rds.run()
 
         # save the results to a npz file
