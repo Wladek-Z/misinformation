@@ -6,9 +6,12 @@ from numba import njit
 import pandas as pd
 
 R_cutoff = 12
+S3_cutoff = 6
+EPIDEMIC_K = 30
+EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 @njit
-def jackknife(R, R_variability):
+def jackknife(R):
     """
     Compute the standard error via the jackknife method.
     
@@ -16,8 +19,6 @@ def jackknife(R, R_variability):
     ----------
     R: ndarray
         array of final fractions of rumour stiflers
-    R_variability: float
-        variability of R
     
     Returns
     -------
@@ -48,7 +49,7 @@ def jackknife(R, R_variability):
 @njit
 def get_R_variability(R):
     """
-    Calculate the variability of R as the square root of the variance divided by the mean.
+    Calculate the variability of R (or S3) as the square root of the variance divided by the mean.
 
     Parameters
     ----------
@@ -104,19 +105,19 @@ def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0
     # resolve filepath to the simulation results
     if model == 'ER' or model == 'BA' or model == 'REG':
         if initcon is not None:
-            f = f'epidemics/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
         else:
-            f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
     elif model == 'SWSF':
         if initcon is not None:
-            f = f'epidemics/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
         else:
-            f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
     elif model == 'DCSB':
         if initcon is not None:
-            f = f'epidemics/data/{model}/{initcon}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{initcon}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
         else:
-            f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
 
     # load state numbers
     with np.load(f, allow_pickle=False) as data:
@@ -235,11 +236,11 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
     """
     # resolve filepath to txt output
     if model == 'ER' or model == 'BA' or model == 'REG':
-        f = f'epidemics/data/{model}/randomspreader/variability/{instance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
+        f = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/variability/{instance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
     elif model == 'SWSF':
-        f = f'epidemics/data/{model}/randomspreader/variability/{instance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
+        f = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/variability/{instance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
     elif model == 'DCSB':
-        f = f'epidemics/data/{model}/randomspreader/variability/{instance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
+        f = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/variability/{instance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.txt'
 
     # initialise dictionaries to store results for fixed random spreader and true random spreader
     metric_names = ("R", "max_S", "t_ext", "t_peak", "inv_tc", "max_dS4", "max_dS1")
@@ -341,10 +342,10 @@ def read_avg_degree(model, instance, N, p, q=None, K=None):
     
     # read the row corresponding to the instance of the network
     graph_data = pd.read_csv(f, delimiter=',', usecols=['avg_k'])
-    k = graph_data.iloc[instance]['avg_k']
+    avg_k = graph_data.iloc[instance]['avg_k']
 
     # return the average degree as a float
-    return float(k)
+    return float(avg_k)
 
 def read_avg_CorQ(model, instance, N, p, q=None, K=None):
     """
@@ -428,6 +429,8 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
     frac_epidemics = np.full(len(p_list), np.nan)
     R_variability = np.full(len(p_list), np.nan)
     R_variability_errs = np.full(len(p_list), np.nan)
+    S3_variability = np.full(len(p_list), np.nan)
+    S3_variability_errs = np.full(len(p_list), np.nan)
     avg_degree = np.empty(len(p_list))
 
     # iterate over graph parameters
@@ -456,10 +459,14 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
             continue
 
         R = samples["R"]
+        S3 = samples["max_S3"]
         # split results into outbreak vs epidemic outcomes based on R_cutoff
         if stage == 1:
             outbreak_mask = R <= R_cutoff
             epidemic_mask = R > R_cutoff
+        elif stage == 2:
+            outbreak_mask = S3 <= S3_cutoff
+            epidemic_mask = S3 > S3_cutoff
         for group, mask in enumerate((outbreak_mask, epidemic_mask)):
             count = np.sum(mask)
             if count > 1:
@@ -471,10 +478,13 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
         # calculate fraction of epidemics and variability of R, including Jackknife error
         frac_epidemics[i] = np.mean(epidemic_mask)
         R_variability[i] = get_R_variability(R)
-        R_variability_errs[i] = jackknife(R, R_variability[i])
+        R_variability_errs[i] = jackknife(R)
+        if stage == 2:
+            S3_variability[i] = get_R_variability(S3)
+            S3_variability_errs[i] = jackknife(S3)
 
     # resolve filepath to output results
-    output = f'epidemics/results/{model}/{instance}'
+    output = f'{EPIDEMICS_DIR}/results/{model}/{instance}'
     os.makedirs(output, exist_ok=True)
     output_file = f'{output}/{N} stage{stage} nS{nS} nD{nD}.npz'
 
@@ -484,6 +494,8 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
         "frac_epidemics": frac_epidemics,
         "R_variability": R_variability,
         "R_variability_errs": R_variability_errs,
+        "S3_variability": S3_variability,
+        "S3_variability_errs": S3_variability_errs,
     }
     mean_keys = {
         "R": "R_means",
@@ -549,6 +561,7 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
     }
     frac_epidemics = np.full(grid_shape, np.nan)
     R_variability = np.full(grid_shape, np.nan)
+    S3_variability = np.full(grid_shape, np.nan)
     avg_degree_by_q = np.empty(grid_shape)
     avg_CorQ_by_p = np.empty(grid_shape)
 
@@ -563,8 +576,8 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
             avg_CorQ_by_p[i, j] = read_avg_CorQ(model, instance, N, p, q, K)
 
             # iterate over each instance of the simulation
-            for k in range(jnstances):
-                state_nums = read_data(model, N, stage, nS, nD, p, q, K, instance=instance, jnstance=k)
+            for simulation_index in range(jnstances):
+                state_nums = read_data(model, N, stage, nS, nD, p, q, K, instance=instance, jnstance=simulation_index)
                 # leave blank if the simulation did not run successfully
                 if state_nums is np.nan:
                     break
@@ -572,16 +585,21 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
                 metrics = calculate_all_metrics(state_nums)
                 # store metrics in the samples dictionary
                 for name in metric_names:
-                    samples[name][k] = metrics[name]
+                    samples[name][simulation_index] = metrics[name]
             
             # leave all metrics as NaN if the simulation did not run successfully
             if state_nums is np.nan:
                 continue
 
             R = samples["R"]
-            # split results into outbreak vs epidemic outcomes based on R_cutoff
-            outbreak_mask = R <= R_cutoff
-            epidemic_mask = R > R_cutoff
+            S3 = samples["max_S3"]
+            # split results into outbreak vs epidemic outcomes based on R_cutoff (or S3_cutoff for stage 2)
+            if stage == 1:
+                outbreak_mask = R <= R_cutoff
+                epidemic_mask = R > R_cutoff
+            elif stage == 2:
+                outbreak_mask = S3 <= S3_cutoff
+                epidemic_mask = S3 > S3_cutoff
             for group, mask in enumerate((outbreak_mask, epidemic_mask)):
                 count = np.sum(mask)
                 if count > 0:
@@ -589,9 +607,10 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
                         values = samples[name][mask]
                         metric_means[name][group, i, j] = np.mean(values)
 
-            # calculate fraction of epidemics and variability of R
+            # calculate fraction of epidemics and variability of R (or S3 for stage 2)
             frac_epidemics[i, j] = np.mean(epidemic_mask)
             R_variability[i, j] = get_R_variability(R)
+            S3_variability[i, j] = get_R_variability(S3)
 
     # average the average degree over q for each p
     avg_degree = np.mean(avg_degree_by_q, axis=1)
@@ -599,7 +618,7 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
     avg_CorQ = np.mean(avg_CorQ_by_p, axis=0)
 
     # resolve filepath to output results
-    output = f'epidemics/results/{model}/{instance}'
+    output = f'{EPIDEMICS_DIR}/results/{model}/{instance}'
     os.makedirs(output, exist_ok=True)
     if model == 'DCSB':
         output_file = (f'{output}/{N} {K} stage{stage} nS{nS} nD{nD}.npz')
@@ -612,6 +631,7 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
         "avg_degree": avg_degree,
         "frac_epidemics": frac_epidemics,
         "R_variability": R_variability,
+        "S3_variability": S3_variability,
     }
     mean_keys = {
         "R": "R_means",

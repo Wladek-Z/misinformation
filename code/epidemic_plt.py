@@ -11,12 +11,16 @@ MYLW=1.0 #line width
 
 from pathlib import Path
 
+EPIDEMIC_K = 30
+EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
+
 STYLE_FILE = Path(__file__).with_name("shendrukGroupStyle.mplstyle")
-IMAGE_ROOT = Path.home() / "OneDrive - University of Edinburgh" / "MPhys" / "misinformation images" / "epidemic plots"
+IMAGE_ROOT = Path.home() / "OneDrive - University of Edinburgh" / "MPhys" / "misinformation images" / "epidemic plots" / f"k{EPIDEMIC_K}"
 plt.style.use(str(STYLE_FILE))
 
-# define epidemic cutoff
+# define epidemic cutoffs for stage 1 (R) and stage 2 (S3) 
 R_cutoff = 12
+S3_cutoff = 6
 
 @njit
 def jackknife(R, R_var, N):
@@ -90,19 +94,19 @@ def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0
     # resolve filepath to the simulation results
     if model == 'ER' or model == 'BA' or model == 'REG':
         if initcon is not None:
-            f = f'epidemics/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
         else:
-            f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
     elif model == 'SWSF':
         if initcon is not None:
-            f = f'epidemics/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{initcon}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
         else:
-            f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
     elif model == 'DCSB':
         if initcon is not None:
-            f = f'epidemics/data/{model}/{initcon}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{initcon}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
         else:
-            f = f'epidemics/data/{model}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
 
     # Load legacy fractions and newer state counts in a consistent format.
     with np.load(f, allow_pickle=False) as data:
@@ -324,6 +328,7 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
         max_S3_list = np.empty((instances, jnstances))
         t_peak_S3_list = np.empty((instances, jnstances))
         inv_tc_S5_list = np.empty((instances, jnstances))
+        initial_S2_list = np.empty((instances, jnstances))
 
     # number of bins for histograms
     NBINS = 20
@@ -349,6 +354,7 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
                 max_S3_list[i, j] = metrics["max_S3"]
                 t_peak_S3_list[i, j] = metrics["t_peak_S3"]
                 inv_tc_S5_list[i, j] = metrics["inv_tc_S5"]
+                initial_S2_list[i, j] = state_nums[0, 1]
 
     def plot(Y, ylabel, filename):
         """
@@ -386,10 +392,11 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
             print(f"Maximum R in outbreak group: {np.max(R_out)}")
             print(f"Mean R in outbreak group: {np.mean(R_out)}")
             print(f"Standard deviation of R in outbreak group: {np.std(R_out, ddof=1)}")
-            R_epi = Y[Y > 1000]
-            print(f"Minimum R in epidemic group: {np.min(R_epi)}")
-            print(f"Mean R in epidemic group: {np.mean(R_epi)}")
-            print(f"Standard deviation of R in epidemic group: {np.std(R_epi, ddof=1)}")
+        elif ylabel == r'max$(S_3)$':
+            S_out = Y[Y <= 1000]
+            print(f"Maximum max(S_3) in outbreak group: {np.max(S_out)}")
+            print(f"Mean max(S_3) in outbreak group: {np.mean(S_out)}")
+            print(f"Standard deviation of max(S_3) in outbreak group: {np.std(S_out, ddof=1)}")
 
 
     # resolve filepath to figure output
@@ -413,6 +420,7 @@ def plot_variability_pdf(model, N, stage, nS, nD, p, q=None, K=None, instances=1
         plot(t_peak_S3_list, r'time to Debunker peak, $t_{\mathrm{peak},S_3}$', f'{f}/t_peak_S3.png')
         plot(inv_tc_S5_list, r'$S_5$ crossover rate, $t_{c,S_5}^{-1}$', f'{f}/inv_tc_S5.png')
         plot(max_dS5_list, r'max$(|dS_5/dt|)$', f'{f}/max_dS5.png')
+        plot(initial_S2_list, r'initial scale of Spreaders, $S_2(0)$', f'{f}/initial_S2.png')
 
 
 
@@ -434,11 +442,11 @@ def plot_results_1d(N, stage, nS, nD, instance=0):
         instance of the network to use
     """
     # read in results for each model
-    REG_file = f'epidemics/results/REG/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
+    REG_file = f'{EPIDEMICS_DIR}/results/REG/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
     REG_results = np.load(REG_file)
-    ER_file = f'epidemics/results/ER/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
+    ER_file = f'{EPIDEMICS_DIR}/results/ER/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
     ER_results = np.load(ER_file)
-    BA_file = f'epidemics/results/BA/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
+    BA_file = f'{EPIDEMICS_DIR}/results/BA/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
     BA_results = np.load(BA_file)
 
     def plot(y1, y1_err, y2, y2_err, y3, y3_err, ylabel, filename):
@@ -488,6 +496,16 @@ def plot_results_1d(N, stage, nS, nD, instance=0):
         plot(REG_results['max_dS1_list'][i], REG_results['max_dS1_errs'][i], ER_results['max_dS1_list'][i], ER_results['max_dS1_errs'][i], BA_results['max_dS1_list'][i], BA_results['max_dS1_errs'][i], r'max$(|dS_1/dt|)$', f'{folder}/max_dS1.png')
         # maximal rate of change of rumour Stiflers
         plot(REG_results['max_dS4_list'][i], REG_results['max_dS4_errs'][i], ER_results['max_dS4_list'][i], ER_results['max_dS4_errs'][i], BA_results['max_dS4_list'][i], BA_results['max_dS4_errs'][i], r'max$(|dS_4/dt|)$', f'{folder}/max_dS4.png')
+        # also plot results unique to stage 2
+        if stage == 2:
+            # maximal scale of Debunkers
+            plot(REG_results['max_S3_means'][i], REG_results['max_S3_errs'][i], ER_results['max_S3_means'][i], ER_results['max_S3_errs'][i], BA_results['max_S3_means'][i], BA_results['max_S3_errs'][i], r'max$(S_3)$', f'{folder}/max_S3.png')
+            # time to reach Debunker peak
+            plot(REG_results['t_peak_S3_means'][i], REG_results['t_peak_S3_errs'][i], ER_results['t_peak_S3_means'][i], ER_results['t_peak_S3_errs'][i], BA_results['t_peak_S3_means'][i], BA_results['t_peak_S3_errs'][i], r'time to Debunker peak, $t_{\mathrm{peak}, S_3}$', f'{folder}/t_peak_S3.png')
+            # time for Debunkers to overtake rumour Stiflers
+            plot(REG_results['inv_tc_S5_list'][i], REG_results['inv_tc_S5_errs'][i], ER_results['inv_tc_S5_list'][i], ER_results['inv_tc_S5_errs'][i], BA_results['inv_tc_S5_list'][i], BA_results['inv_tc_S5_errs'][i], r'$S_5$ crossover rate, $t_{c,S_5}^{-1}$', f'{folder}/inv_tc_S5.png')
+            # maximal rate of change of Debunkers
+            plot(REG_results['max_dS5_list'][i], REG_results['max_dS5_errs'][i], ER_results['max_dS5_list'][i], ER_results['max_dS5_errs'][i], BA_results['max_dS5_list'][i], BA_results['max_dS5_errs'][i], r'max$(|dS_5/dt|)$', f'{folder}/max_dS5.png')
 
 def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
     """
@@ -512,9 +530,9 @@ def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
     """
     # read in results for chosen model
     if model == 'SWSF':
-        results_file = f'epidemics/results/SWSF/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
+        results_file = f'{EPIDEMICS_DIR}/results/SWSF/{instance}/{N} stage{stage} nS{nS} nD{nD}.npz'
     elif model == 'DCSB':
-        results_file = f'epidemics/results/DCSB/{instance}/{N} {K} stage{stage} nS{nS} nD{nD}.npz'
+        results_file = f'{EPIDEMICS_DIR}/results/DCSB/{instance}/{N} {K} stage{stage} nS{nS} nD{nD}.npz'
     results = np.load(results_file)
 
     def plot(z, clabel, filename):
@@ -588,6 +606,16 @@ def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
         plot(results['inv_tc_S4_list'][i], r'$S_4$ crossover rate, $t_{c,S_4}^{-1}$', f'{folder}/inv_tc_S4.png')
         # maximal rate of change of Ignorants
         plot(results['max_dS1_list'][i], r'max$(|dS_1/dt|)$', f'{folder}/max_dS1.png')
+        # also plot results unique to stage 2
+        if stage == 2:
+            # maximal scale of Debunkers
+            plot(results['max_S3_means'][i], r'max$(S_3)$', f'{folder}/max_S3.png')
+            # time to reach Debunker peak
+            plot(results['t_peak_S3_means'][i], r'time to Debunker peak, $t_{\mathrm{peak}, S_3}$', f'{folder}/t_peak_S3.png')
+            # time for Debunkers to overtake rumour Stiflers
+            plot(results['inv_tc_S5_list'][i], r'$S_5$ crossover rate, $t_{c,S_5}^{-1}$', f'{folder}/inv_tc_S5.png')
+            # maximal rate of change of Debunkers
+            plot(results['max_dS5_list'][i], r'max$(|dS_5/dt|)$', f'{folder}/max_dS5.png')
 
 def plot_DCSB_exit_times(N, K, stage, nS, nD, p_file, q_file, instance=0, jnstances=1):
     """
@@ -638,20 +666,20 @@ def plot_DCSB_exit_times(N, K, stage, nS, nD, p_file, q_file, instance=0, jnstan
             avg_CorQ_by_p[i, j] = read_avg_CorQ('DCSB', instance, N, p, q, K)
 
             # iterate over each instance of the simulation
-            for k in range(jnstances):
-                state_nums = read_data('DCSB', N, stage, nS, nD, p, q, K, instance=instance, jnstance=k)
+            for simulation_index in range(jnstances):
+                state_nums = read_data('DCSB', N, stage, nS, nD, p, q, K, instance=instance, jnstance=simulation_index)
                 # leave blank if the simulation did not run successfully
                 if state_nums is np.nan:
                     break
                 # calculate metrics
                 metrics = calculate_all_metrics(state_nums)
-                R_list[k] = metrics["R"]
+                R_list[simulation_index] = metrics["R"]
                 # read in exit time
-                f = f'epidemics/data/DCSB/{instance}/{k}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+                f = f'{EPIDEMICS_DIR}/data/DCSB/{instance}/{simulation_index}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
                 with np.load(f, allow_pickle=True) as data:
                     t_exit = data['t_exit'].item()
                 # store exit times in samples
-                samples[k] = np.nan if t_exit is None else t_exit
+                samples[simulation_index] = np.nan if t_exit is None else t_exit
 
             # leave all metrics as NaN if the simulation did not run successfully
             if state_nums is np.nan:

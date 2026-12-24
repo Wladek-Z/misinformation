@@ -4,8 +4,9 @@ from epidemic_rds import RDS
 import os
 import argparse
 
-# define transition probabilities for stages 1 and 2, assuming k = 30
+# define transition probabilities for stages 1 and 2, for a given k
 k = 30
+EPIDEMICS_DIR = f'epidemics/k{k}'
 beta1 = np.zeros(9)
 beta1[0:3] = [0.34 / k, 1 / 24, 0.0009 / k]
 beta2 = np.array([0.02 / k, 0.02, 0.0009 / k, 0.0009 / k, 0.15 / k, 0.04, 0.2 / k, 0.4 / k, 0.0009 / k])
@@ -47,18 +48,18 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
         beta = beta2
         # read in initial state from file
         if model == 'ER' or model == 'BA' or model == 'REG':
-            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
-            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
+            output = f'{EPIDEMICS_DIR}/data/{model}/0/0/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
         elif model == 'SWSF':
-            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
-            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'{EPIDEMICS_DIR}/data/{model}/0/0/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
         elif model == 'DCSB':
-            f = f'epidemics/data/{model}/{nS} spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
-            output = f'epidemics/data/{model}/0/0/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'{EPIDEMICS_DIR}/data/{model}/0/0/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
         # check if the file exists
         if not os.path.exists(f):
             # save null result to npz file
-            os.makedirs(f'epidemics/data/{model}/0/0', exist_ok=True)
+            os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/0/0', exist_ok=True)
             np.savez_compressed(output, state_nums=np.nan)
             # exit the function
             print(f'No stage 1 simulations reached {nS} spreaders for {model} with N={N}, p={p}, q={q}, K={K}')
@@ -90,11 +91,11 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
             print(f'Running network {i}, simulation {j}')
             # write output path
             if model == 'ER' or model == 'BA' or model == 'REG':
-                output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
+                output = f'{EPIDEMICS_DIR}/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
             elif model == 'SWSF':
-                output = f'epidemics/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+                output = f'{EPIDEMICS_DIR}/data/{model}/{i}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             elif model == 'DCSB':
-                output = f'epidemics/data/{model}/{i}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+                output = f'{EPIDEMICS_DIR}/data/{model}/{i}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
 
             if stage == 2:
                 # set up RDS simulation object with initial state from stage 1
@@ -107,7 +108,7 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
             rds.run()
 
             # save the results to a npz file
-            os.makedirs(f'epidemics/data/{model}/{i}/{j}', exist_ok=True)
+            os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/{i}/{j}', exist_ok=True)
             np.savez_compressed(
                 output, 
                 state_nums=rds.state_nums,
@@ -122,13 +123,13 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
             if rds.node_states_100spreaders is not None:
                 # define output filepath
                 if model == 'ER' or model == 'BA' or model == 'REG':
-                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))}'
+                    output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {''.join(p.split('.'))}'
                 elif model == 'SWSF':
-                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                    output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
                 elif model == 'DCSB':
-                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                    output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
                 # save the state of the system upon reaching exactly 100 spreaders
-                os.makedirs(f'epidemics/data/{model}/100 spreaders', exist_ok=True)
+                os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/100 spreaders', exist_ok=True)
                 np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
 def run_sim_save100spreaders(nS, nD, t, model, N, p, q=None, K=None, instances=1, jnstances=1):
@@ -192,13 +193,13 @@ def run_sim_save100spreaders(nS, nD, t, model, N, p, q=None, K=None, instances=1
             if rds.node_states_100spreaders is not None:
                 # define output filepath
                 if model == 'ER' or model == 'BA' or model == 'REG':
-                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))}'
+                    output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {''.join(p.split('.'))}'
                 elif model == 'SWSF':
-                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                    output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
                 elif model == 'DCSB':
-                    output100 = f'epidemics/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
+                    output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
                 # save the state of the system upon reaching exactly 100 spreaders
-                os.makedirs(f'epidemics/data/{model}/100 spreaders', exist_ok=True)
+                os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/100 spreaders', exist_ok=True)
                 np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
 def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance=0):
@@ -238,18 +239,18 @@ def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1,
         beta = beta2
         # read in initial state from file
         if model == 'ER' or model == 'BA' or model == 'REG':
-            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
-            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
+            output = f'{EPIDEMICS_DIR}/data/{model}/0/0/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
         elif model == 'SWSF':
-            f = f'epidemics/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
-            output = f'epidemics/data/{model}/0/0/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'{EPIDEMICS_DIR}/data/{model}/0/0/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
         elif model == 'DCSB':
-            f = f'epidemics/data/{model}/{nS} spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
-            output = f'epidemics/data/{model}/0/0/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+            f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.npz'
+            output = f'{EPIDEMICS_DIR}/data/{model}/0/0/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
         # check if the file exists
         if not os.path.exists(f):
             # save null result to npz file
-            os.makedirs(f'epidemics/data/{model}/0/0', exist_ok=True)
+            os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/0/0', exist_ok=True)
             np.savez_compressed(output, state_nums=np.nan)
             # exit the function
             print(f'No stage 1 simulations reached {nS} spreaders for {model} with N={N}, p={p}, q={q}, K={K}')
@@ -266,15 +267,15 @@ def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1,
         # read in the network
         if model == 'ER' or model == 'BA' or model == 'REG':
             f = f'graphs/pajek/{model}/{i}/{N} {''.join(p.split('.'))}.net.gz'
-            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
         elif model == 'SWSF':
             f = f'graphs/pajek/{model}/{i}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
-            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/{i}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
         elif model == 'DCSB':
             f = f'graphs/pajek/{model}/{i}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}.net.gz'
-            output = f'epidemics/data/{model}/{i}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/{i}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}'
             G = nx.read_pajek(f)
 
         # extract the largest connected component of the graph
@@ -291,7 +292,7 @@ def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1,
         rds.run()
 
         # save the results to a npz file
-        os.makedirs(f'epidemics/data/{model}/{i}/{jnstance}', exist_ok=True)
+        os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/{i}/{jnstance}', exist_ok=True)
         np.savez_compressed(output, state_fracs=rds.state_nums)
 
 def run_sim_randomspreader(nS, t, stage, model, N, p, q=None, K=None, instance=0, jnstances=1):
@@ -352,11 +353,11 @@ def run_sim_randomspreader(nS, t, stage, model, N, p, q=None, K=None, instance=0
         print(f'Running network {instance}, simulation {j}')
         # write output path
         if model == 'ER' or model == 'BA' or model == 'REG':
-            output = f'epidemics/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
         elif model == 'SWSF':
-            output = f'epidemics/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
         elif model == 'DCSB':
-            output = f'epidemics/data/{model}/randomspreader/{instance}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
 
         # set up RDS simulation object
         rds = RDS(G, beta, nS, 0, t)
@@ -366,7 +367,7 @@ def run_sim_randomspreader(nS, t, stage, model, N, p, q=None, K=None, instance=0
         rds.run()
 
         # save the results to a npz file
-        os.makedirs(f'epidemics/data/{model}/randomspreader/{instance}/{j}', exist_ok=True)
+        os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}', exist_ok=True)
         np.savez_compressed(output, state_fracs=rds.state_nums)
 
 
