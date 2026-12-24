@@ -294,15 +294,15 @@ def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1,
         os.makedirs(f'epidemics/data/{model}/{i}/{jnstance}', exist_ok=True)
         np.savez_compressed(output, state_fracs=rds.state_nums)
 
-def run_sim_randomspreader(n, t, stage, model, N, p, q=None, K=None, instance=0, jnstances=1):
+def run_sim_randomspreader(nS, t, stage, model, N, p, q=None, K=None, instance=0, jnstances=1):
     """
     Run the RDS simulation for a specific network instance, set of simulation instances, stage, and initial state, using the same (randomly chosen) initial Spreader node each time.
     Save results to npz file.
     
     Parameters
     ----------
-    n: ndarray
-        number of nodes in each state at t=0
+    nS: ndarray
+        number of spreader nodes at t=0
     t: int
         number of sweeps over which to run the simulation
     stage: int
@@ -359,7 +359,7 @@ def run_sim_randomspreader(n, t, stage, model, N, p, q=None, K=None, instance=0,
             output = f'epidemics/data/{model}/randomspreader/{instance}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
 
         # set up RDS simulation object
-        rds = RDS(G, beta, n, t)
+        rds = RDS(G, beta, nS, 0, t)
         # reassign spreader node
         rds.reassign_state('S2', spreader_node) 
         # run simulation
@@ -394,7 +394,7 @@ if __name__ == "__main__":
         if args.specj:
             run_sim_jnstance(args.nS, args.nD, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         elif args.randomspreader:
-            run_sim_randomspreader(args.n, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
+            run_sim_randomspreader(args.nS, args.t, args.s, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         elif args.save100:
             run_sim_save100spreaders(args.nS, args.nD, args.t, args.m, args.N, args.p, args.q, args.K, args.i, args.j)
         else:

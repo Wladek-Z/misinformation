@@ -457,8 +457,9 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
 
         R = samples["R"]
         # split results into outbreak vs epidemic outcomes based on R_cutoff
-        outbreak_mask = R <= R_cutoff
-        epidemic_mask = R > R_cutoff
+        if stage == 1:
+            outbreak_mask = R <= R_cutoff
+            epidemic_mask = R > R_cutoff
         for group, mask in enumerate((outbreak_mask, epidemic_mask)):
             count = np.sum(mask)
             if count > 1:

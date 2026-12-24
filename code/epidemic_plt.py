@@ -109,11 +109,6 @@ def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0
         key = 'state_nums' if 'state_nums' in data.files else 'state_fracs'
         state_data = np.asarray(data[key], dtype=float).copy()
 
-    row_totals = state_data.sum(axis=1)
-    median_total = np.median(row_totals)
-    if np.isclose(median_total, 1.0, rtol=1e-3, atol=1e-3):
-        state_data *= N
-
     return state_data
 
 def save_plot(filename):
@@ -233,11 +228,11 @@ def plot_infection_curves(model, N, stage, nS, nD, p, q=None, K=None, instance=0
     """
     # resolve filepath to the simulation results
     if model == 'ER' or model == 'BA' or model == 'REG':
-        output = f'{model}/fracs/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.png'
+        output = f'{model}/infection_curves/{instance}/{jnstance}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD{nD}.png'
     elif model == 'SWSF':
-        output = f'{model}/fracs/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.png'
+        output = f'{model}/infection_curves/{instance}/{jnstance}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.png'
     elif model == 'DCSB':
-        output = f'{model}/fracs/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.png'
+        output = f'{model}/infection_curves/{instance}/{jnstance}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.png'
 
     # load the simulation results
     state_nums = read_data(model, N, stage, nS, nD, p, q, K, instance, jnstance)
