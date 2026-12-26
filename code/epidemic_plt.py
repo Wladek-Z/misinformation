@@ -11,7 +11,7 @@ MYLW=1.0 #line width
 
 from pathlib import Path
 
-EPIDEMIC_K = 30
+EPIDEMIC_K = 60
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 STYLE_FILE = Path(__file__).with_name("shendrukGroupStyle.mplstyle")
