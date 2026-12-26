@@ -5,7 +5,7 @@ import os
 import argparse
 
 # define transition probabilities for stages 1 and 2, for a given k
-k = 30
+k = 60
 EPIDEMICS_DIR = f'epidemics/k{k}'
 beta1 = np.zeros(9)
 beta1[0:3] = [0.34 / k, 1 / 24, 0.0009 / k]
