@@ -7,7 +7,7 @@ import pandas as pd
 
 R_cutoff = 12
 S3_cutoff = 6
-EPIDEMIC_K = 30
+EPIDEMIC_K = 60
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 @njit
@@ -431,6 +431,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
     R_variability_errs = np.full(len(p_list), np.nan)
     S3_variability = np.full(len(p_list), np.nan)
     S3_variability_errs = np.full(len(p_list), np.nan)
+    init_S2 = np.full(len(p_list), np.nan)
     avg_degree = np.empty(len(p_list))
 
     # iterate over graph parameters
@@ -482,6 +483,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
         if stage == 2:
             S3_variability[i] = get_R_variability(S3)
             S3_variability_errs[i] = jackknife(S3)
+            init_S2[i] = state_nums[0, 1]
 
     # resolve filepath to output results
     output = f'{EPIDEMICS_DIR}/results/{model}/{instance}'
@@ -496,6 +498,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
         "R_variability_errs": R_variability_errs,
         "S3_variability": S3_variability,
         "S3_variability_errs": S3_variability_errs,
+        "init_S2": init_S2,
     }
     mean_keys = {
         "R": "R_means",
@@ -562,6 +565,8 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
     frac_epidemics = np.full(grid_shape, np.nan)
     R_variability = np.full(grid_shape, np.nan)
     S3_variability = np.full(grid_shape, np.nan)
+    init_S2 = np.full(grid_shape, np.nan)    
+    exit_times = np.full((2, *grid_shape), np.nan)
     avg_degree_by_q = np.empty(grid_shape)
     avg_CorQ_by_p = np.empty(grid_shape)
 
@@ -572,6 +577,7 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
             # read in average degree 
             avg_degree_by_q[i, j] = read_avg_degree(model, instance, N, p, q, K)
             samples = {name: np.empty(jnstances) for name in metric_names}
+            et_samples = np.empty(jnstances)
             # read in average clustering coefficient or modularity 
             avg_CorQ_by_p[i, j] = read_avg_CorQ(model, instance, N, p, q, K)
 
@@ -586,7 +592,15 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
                 # store metrics in the samples dictionary
                 for name in metric_names:
                     samples[name][simulation_index] = metrics[name]
-            
+                # add exit times for DCSB model
+                if model == 'DCSB':
+                    # read in exit time
+                    f = f'{EPIDEMICS_DIR}/data/DCSB/{instance}/{simulation_index}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD{nD}.npz'
+                    with np.load(f, allow_pickle=True) as data:
+                        t_exit = data['t_exit'].item()
+                    # store exit times in samples
+                    et_samples[simulation_index] = np.nan if t_exit is None else t_exit
+
             # leave all metrics as NaN if the simulation did not run successfully
             if state_nums is np.nan:
                 continue
@@ -606,11 +620,19 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
                     for name in metric_names:
                         values = samples[name][mask]
                         metric_means[name][group, i, j] = np.mean(values)
+                # exit times are only relevant for the DCSB model
+                if model == 'DCSB':
+                    observed_exit_times = et_samples[mask]
+                    observed_exit_times = observed_exit_times[~np.isnan(observed_exit_times)]
+                    if observed_exit_times.size > 0:
+                        exit_times[group, i, j] = np.mean(observed_exit_times)
 
             # calculate fraction of epidemics and variability of R (or S3 for stage 2)
             frac_epidemics[i, j] = np.mean(epidemic_mask)
             R_variability[i, j] = get_R_variability(R)
-            S3_variability[i, j] = get_R_variability(S3)
+            if stage == 2:
+                S3_variability[i, j] = get_R_variability(S3)
+                init_S2[i, j] = state_nums[0, 1]
 
     # average the average degree over q for each p
     avg_degree = np.mean(avg_degree_by_q, axis=1)
@@ -632,6 +654,8 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
         "frac_epidemics": frac_epidemics,
         "R_variability": R_variability,
         "S3_variability": S3_variability,
+        "exit_times": exit_times,
+        "init_S2": init_S2,
     }
     mean_keys = {
         "R": "R_means",

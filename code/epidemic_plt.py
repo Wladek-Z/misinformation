@@ -459,6 +459,10 @@ def plot_results_1d(N, stage, nS, nD, instance=0):
         ax.errorbar(ER_results['avg_degree'], y2, yerr=y2_err, marker='o', linestyle='-', color=ed.crimson, label='ER')
         ax.errorbar(BA_results['avg_degree'], y3, yerr=y3_err, marker='o', linestyle='-', color=ed.capri, label='BA')
 
+        # add horizontal line for initial scale of spreaders
+        if ylabel == r'initial scale of Spreaders, $S_2(0)$':
+            ax.axhline(y=(nS - nD), color='gray', linestyle='--', label=f'$S_2(0) = {nS - nD}$')
+
         ax.set_xlabel(r'average degree, $\langle k \rangle$')
         ax.set_ylabel(ylabel)
         ax.legend()
@@ -470,12 +474,19 @@ def plot_results_1d(N, stage, nS, nD, instance=0):
     folder = f'ER+BA+REG/graphparams/{N} stage{stage} nS{nS} nD{nD}'
     # variability of R
     plot(REG_results['R_variability'], REG_results['R_variability_errs'], ER_results['R_variability'], ER_results['R_variability_errs'], BA_results['R_variability'], BA_results['R_variability_errs'], r'$\sqrt{(\langle R^2 \rangle - \langle R \rangle^2)}/\langle R \rangle$', f'{folder}/R_var.png')
-    # fraction of outcomes that are epidemics (no errors)
-    plot(REG_results['frac_epidemics'], np.zeros_like(REG_results['frac_epidemics']), ER_results['frac_epidemics'], np.zeros_like(ER_results['frac_epidemics']), BA_results['frac_epidemics'], np.zeros_like(BA_results['frac_epidemics']), 'fraction of epidemics', f'{folder}/frac_epidemics.png')
+    # fraction of outcomes with R > R_cutoff
+    if stage == 1:
+        plot(REG_results['frac_epidemics'], np.zeros_like(REG_results['frac_epidemics']), ER_results['frac_epidemics'], np.zeros_like(ER_results['frac_epidemics']), BA_results['frac_epidemics'], np.zeros_like(BA_results['frac_epidemics']), 'probability($R > R_c$)', f'{folder}/frac_epidemics.png')
+    elif stage == 2:
+        plot(REG_results['frac_epidemics'], np.zeros_like(REG_results['frac_epidemics']), ER_results['frac_epidemics'], np.zeros_like(ER_results['frac_epidemics']), BA_results['frac_epidemics'], np.zeros_like(BA_results['frac_epidemics']), 'probability($S_3 > S_{3,c}$)', f'{folder}/frac_epidemics.png')
     # also print minimum epidemic fraction for each model
     print(f"Minimum epidemic fraction for REG: {np.min(REG_results['frac_epidemics'])}")
     print(f"Minimum epidemic fraction for ER: {np.min(ER_results['frac_epidemics'])}")
     print(f"Minimum epidemic fraction for BA: {np.min(BA_results['frac_epidemics'])}")
+
+    # plot initial scale of Spreaders for stage 2 (no errors)
+    if stage == 2:
+        plot(REG_results['init_S2'], np.zeros_like(REG_results['init_S2']), ER_results['init_S2'], np.zeros_like(ER_results['init_S2']), BA_results['init_S2'], np.zeros_like(BA_results['init_S2']), r'initial scale of Spreaders, $S_2(0)$', f'{folder}/initial_S2.png')
 
     # iterate over both outbreak and epidemic outcomes
     outcomes = ['outbreak', 'epidemic']
@@ -581,9 +592,13 @@ def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
     # variability of R
     plot(results['R_variability'], r'$\sqrt{(\langle R^2 \rangle - \langle R \rangle^2)}/\langle R \rangle$', f'{folder}/R_var.png')
     # fraction of outcomes that are epidemics (no errors)
-    plot(results['frac_epidemics'], 'fraction of epidemics', f'{folder}/frac_epidemics.png')
+    plot(results['frac_epidemics'], 'probability($R > R_c$)', f'{folder}/frac_epidemics.png')
     # also print minimum epidemic fraction for each model
     print(f"Minimum epidemic fraction for {model}: {np.min(results['frac_epidemics'])}")
+
+    # plot initial scale of Spreaders for stage 2
+    if stage == 2:
+        plot(results['init_S2'], r'initial scale of Spreaders, $S_2(0)$', f'{folder}/initial_S2.png')
 
     # iterate over both outbreak and epidemic outcomes
     outcomes = ['outbreak', 'epidemic']
@@ -606,6 +621,9 @@ def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
         plot(results['inv_tc_S4_list'][i], r'$S_4$ crossover rate, $t_{c,S_4}^{-1}$', f'{folder}/inv_tc_S4.png')
         # maximal rate of change of Ignorants
         plot(results['max_dS1_list'][i], r'max$(|dS_1/dt|)$', f'{folder}/max_dS1.png')
+        # exit times for DCSB model only
+        if model == 'DCSB':
+            plot(results['exit_times'][i], r'time to exit block, $t_{\mathrm{exit}}$', f'{folder}/t_exit.png')
         # also plot results unique to stage 2
         if stage == 2:
             # maximal scale of Debunkers
