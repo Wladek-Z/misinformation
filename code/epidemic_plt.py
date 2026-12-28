@@ -15,7 +15,7 @@ EPIDEMIC_K = 60
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 STYLE_FILE = Path(__file__).with_name("shendrukGroupStyle.mplstyle")
-IMAGE_ROOT = Path.home() / "OneDrive - University of Edinburgh" / "MPhys" / "misinformation images" / "epidemic plots" / f"k{EPIDEMIC_K}"
+IMAGE_ROOT = Path.home() / "OneDrive - University of Edinburgh" / "MPhys" / "misinformation" / "misinformation images" / "epidemic plots" / f"k{EPIDEMIC_K}"
 plt.style.use(str(STYLE_FILE))
 
 # define epidemic cutoffs for stage 1 (R) and stage 2 (S3) 

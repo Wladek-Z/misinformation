@@ -119,11 +119,11 @@ class RDS():
         initial_state: dict
             a dictionary specifying the initial state of each node in the graph
         """
-        # initialize node states with the provided initial state
-        self.node_states = initial_state
+        # copy the provided state so each simulation starts from the same initial conditions
+        self.node_states = initial_state.copy()
 
         # obtain list of spreader nodes
-        spreader_nodes = [node for node, state in initial_state.items() if state == 'S2']
+        spreader_nodes = [node for node, state in self.node_states.items() if state == 'S2']
 
         # check for valid number of debunkers to convert
         if nD > len(spreader_nodes):
@@ -133,7 +133,7 @@ class RDS():
         debunker_nodes = np.random.choice(spreader_nodes, nD, replace=False)
 
         for node in debunker_nodes:
-            initial_state[node] = 'S3'
+            self.node_states[node] = 'S3'
 
     def run(self):
         """

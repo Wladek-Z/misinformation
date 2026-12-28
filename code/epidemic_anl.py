@@ -122,11 +122,16 @@ def read_data(model, N, stage, nS, nD, p, q=None, K=None, instance=0, jnstance=0
     # load state numbers
     with np.load(f, allow_pickle=False) as data:
         # return nan for simulations that did not run successfully
-        if data['state_nums'] is np.nan:
+        state_data = np.asarray(data['state_nums'])
+        if state_data.ndim == 0 and np.isnan(state_data.item()):
             return np.nan
-        state_nums = np.asarray(data['state_nums'], dtype=float).copy()
+        state_nums = np.asarray(state_data, dtype=float).copy()
 
     return state_nums
+
+
+def _is_missing_state_data(state_nums):
+    return np.isscalar(state_nums) and np.isnan(state_nums)
 
 def inverse_crossover_time_S4(state_nums):
     """
@@ -447,7 +452,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
             # read in state numbers
             state_nums = read_data(model, N, stage, nS, nD, p, instance=instance, jnstance=j)
             # leave blank if the simulation did not run successfully
-            if state_nums is np.nan:
+            if _is_missing_state_data(state_nums):
                 break
             # calculate all metrics
             metrics = calculate_all_metrics(state_nums)
@@ -456,7 +461,7 @@ def statenum_results_1d(model, N, stage, nS, nD, p_file, instance=0, jnstances=1
                 samples[name][j] = metrics[name]
         
         # leave all metrics as NaN if the simulation did not run successfully
-        if state_nums is np.nan:
+        if _is_missing_state_data(state_nums):
             continue
 
         R = samples["R"]
@@ -585,7 +590,7 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
             for simulation_index in range(jnstances):
                 state_nums = read_data(model, N, stage, nS, nD, p, q, K, instance=instance, jnstance=simulation_index)
                 # leave blank if the simulation did not run successfully
-                if state_nums is np.nan:
+                if _is_missing_state_data(state_nums):
                     break
                 # calculate all metrics
                 metrics = calculate_all_metrics(state_nums)
@@ -602,7 +607,7 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
                     et_samples[simulation_index] = np.nan if t_exit is None else t_exit
 
             # leave all metrics as NaN if the simulation did not run successfully
-            if state_nums is np.nan:
+            if _is_missing_state_data(state_nums):
                 continue
 
             R = samples["R"]
