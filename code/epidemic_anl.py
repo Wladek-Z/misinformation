@@ -7,7 +7,7 @@ import pandas as pd
 
 R_cutoff = 12
 S3_cutoff = 6
-EPIDEMIC_K = 60
+EPIDEMIC_K = 80
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 @njit
@@ -255,7 +255,7 @@ def randomspreader_variability(model, N, stage, nS, nD, p, q=None, K=None, insta
     def store_result(results, state_nums):
         """helper function to store results in the appropriate group based on whether an epidemic occurred"""
         metrics = calculate_all_metrics(state_nums)
-        group = 0 if metrics["R"] <= R_epidemic else 1
+        group = 0 if metrics["R"] <= R_cutoff else 1
         for name in metric_names:
             results[name][group].append(metrics[name])
 

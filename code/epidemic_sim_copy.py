@@ -5,7 +5,7 @@ import os
 import argparse
 
 # define transition probabilities for stages 1 and 2, for a given k
-k = 80
+k = 100
 EPIDEMICS_DIR = f'epidemics/k{k}'
 beta1 = np.zeros(9)
 beta1[0:3] = [0.34 / k, 1 / 24, 0.0009 / k]
@@ -128,9 +128,22 @@ def run_sim(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance
                     output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
                 elif model == 'DCSB':
                     output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
-                # save the state of the system upon reaching exactly 100 spreaders
-                os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/100 spreaders', exist_ok=True)
-                np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
+                # check if the file already exists
+                if os.path.exists(output100 + '.npz'):
+                    # load existing data
+                    with np.load(output100 + '.npz', allow_pickle=True) as data:
+                        existing_node_states = data['node_states'].item()
+                    # check how many spreaders are in the existing data
+                    existing_S2_count = sum(state == 'S2' for state in existing_node_states.values())
+                    # check how many spreaders are in the new data
+                    new_S2_count = sum(state == 'S2' for state in rds.node_states_100spreaders.values())
+                    # overwrite existing file only if new data has less spreaders
+                    if new_S2_count < existing_S2_count:
+                        np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
+                else:
+                    # save the state of the system upon reaching at least 100 spreaders
+                    os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/100 spreaders', exist_ok=True)
+                    np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
 def run_sim_save100spreaders(nS, nD, t, model, N, p, q=None, K=None, instances=1, jnstances=1):
     """
@@ -198,9 +211,22 @@ def run_sim_save100spreaders(nS, nD, t, model, N, p, q=None, K=None, instances=1
                     output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {''.join(p.split('.'))} {''.join(q.split('.'))}'
                 elif model == 'DCSB':
                     output100 = f'{EPIDEMICS_DIR}/data/{model}/100 spreaders/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))}'
-                # save the state of the system upon reaching exactly 100 spreaders
-                os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/100 spreaders', exist_ok=True)
-                np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
+                # check if the file already exists
+                if os.path.exists(output100 + '.npz'):
+                    # load existing data
+                    with np.load(output100 + '.npz', allow_pickle=True) as data:
+                        existing_node_states = data['node_states'].item()
+                    # check how many spreaders are in the existing data
+                    existing_S2_count = sum(state == 'S2' for state in existing_node_states.values())
+                    # check how many spreaders are in the new data
+                    new_S2_count = sum(state == 'S2' for state in rds.node_states_100spreaders.values())
+                    # overwrite existing file only if new data has less spreaders
+                    if new_S2_count < existing_S2_count:
+                        np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
+                else:
+                    # save the state of the system upon reaching at least 100 spreaders
+                    os.makedirs(f'{EPIDEMICS_DIR}/data/{model}/100 spreaders', exist_ok=True)
+                    np.savez_compressed(output100, node_states=rds.node_states_100spreaders)
 
 def run_sim_jnstance(nS, nD, t, stage, model, N, p, q=None, K=None, instances=1, jnstance=0):
     """
@@ -353,11 +379,11 @@ def run_sim_randomspreader(nS, t, stage, model, N, p, q=None, K=None, instance=0
         print(f'Running network {instance}, simulation {j}')
         # write output path
         if model == 'ER' or model == 'BA' or model == 'REG':
-            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} stage{stage} nS{nS} nD0'
         elif model == 'SWSF':
-            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD0'
         elif model == 'DCSB':
-            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{n[1]} nD{n[2]}'
+            output = f'{EPIDEMICS_DIR}/data/{model}/randomspreader/{instance}/{j}/{N} {K} {''.join(p.split('.'))} {''.join(q.split('.'))} stage{stage} nS{nS} nD0'
 
         # set up RDS simulation object
         rds = RDS(G, beta, nS, 0, t)

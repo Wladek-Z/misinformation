@@ -11,7 +11,7 @@ MYLW=1.0 #line width
 
 from pathlib import Path
 
-EPIDEMIC_K = 60
+EPIDEMIC_K = 80
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 STYLE_FILE = Path(__file__).with_name("shendrukGroupStyle.mplstyle")
@@ -594,7 +594,10 @@ def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
     # variability of R
     plot(results['R_variability'], r'$\sqrt{(\langle R^2 \rangle - \langle R \rangle^2)}/\langle R \rangle$', f'{folder}/R_var.png')
     # fraction of outcomes that are epidemics (no errors)
-    plot(results['frac_epidemics'], 'probability($R > R_c$)', f'{folder}/frac_epidemics.png')
+    if stage == 1:
+        plot(results['frac_epidemics'], 'probability($R > R_c$)', f'{folder}/frac_epidemics.png')
+    elif stage == 2:
+        plot(results['frac_epidemics'], 'probability($S_3 > S_{3,c}$)', f'{folder}/frac_epidemics.png')
     # also print minimum epidemic fraction for each model
     print(f"Minimum epidemic fraction for {model}: {np.min(results['frac_epidemics'])}")
 
