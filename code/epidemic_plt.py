@@ -487,6 +487,8 @@ def plot_results_1d(N, stage, nS, nD, instance=0):
     # plot initial scale of Spreaders for stage 2 (no errors)
     if stage == 2:
         plot(REG_results['init_S2'], np.zeros_like(REG_results['init_S2']), ER_results['init_S2'], np.zeros_like(ER_results['init_S2']), BA_results['init_S2'], np.zeros_like(BA_results['init_S2']), r'initial scale of Spreaders, $S_2(0)$', f'{folder}/initial_S2.png')
+        # also plot variability of S3
+        plot(REG_results['S3_variability'], REG_results['S3_variability_errs'], ER_results['S3_variability'], ER_results['S3_variability_errs'], BA_results['S3_variability'], BA_results['S3_variability_errs'], r'$\sqrt{(\langle S_3^2 \rangle - \langle S_3 \rangle^2)}/\langle S_3 \rangle$', f'{folder}/S3_var.png')
 
     # iterate over both outbreak and epidemic outcomes
     outcomes = ['outbreak', 'epidemic']
@@ -599,6 +601,8 @@ def plot_results_2d(model, N, stage, nS, nD, K=None, instance=0):
     # plot initial scale of Spreaders for stage 2
     if stage == 2:
         plot(results['init_S2'], r'initial scale of Spreaders, $S_2(0)$', f'{folder}/initial_S2.png')
+        # also plot variability of S3
+        plot(results['S3_variability'], r'$\sqrt{(\langle S_3^2 \rangle - \langle S_3 \rangle^2)}/\langle S_3 \rangle$', f'{folder}/S3_var.png')
 
     # iterate over both outbreak and epidemic outcomes
     outcomes = ['outbreak', 'epidemic']
