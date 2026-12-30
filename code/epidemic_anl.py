@@ -7,7 +7,7 @@ import pandas as pd
 
 R_cutoff = 12
 S3_cutoff = 6
-EPIDEMIC_K = 80
+EPIDEMIC_K = 100
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 @njit
