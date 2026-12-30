@@ -4,7 +4,7 @@
 #SBATCH --mem-per-cpu 2G
 #SBATCH --time 12:00:00
 #SBATCH --job-name BA_1000
-#SBATCH --array=1-1000
+#SBATCH --array=100-1000
 #
 #######################################
 
