@@ -7,7 +7,7 @@ import pandas as pd
 
 R_cutoff = 12
 S3_cutoff = 6
-EPIDEMIC_K = 100
+EPIDEMIC_K = 60
 EPIDEMICS_DIR = f'epidemics/k{EPIDEMIC_K}'
 
 @njit
@@ -680,6 +680,42 @@ def statenum_results_2d(model, N, stage, nS, nD, p_file, q_file, K=None, instanc
 
     np.savez_compressed(output_file, **results)
 
+def count_init_S2(model, N, nS, p_file):
+    """
+    Print the initial number of S2 nodes for each graph parameter in the saved 100 spreader states.
+
+    Parameters
+    ----------
+    model: str
+        network model used in the simulation
+    N: int
+        network size
+    nS: int
+        target number of initial spreaders
+    p_file: str
+        file with list of graph input parameters
+    """
+    # read graph parameters and sort numerically
+    p_list = np.loadtxt(p_file, dtype=str)
+    p_list = np.atleast_1d(p_list)
+    p_list = sorted(p_list, key=float)
+
+    # iterate over graph parameters
+    for i, p in enumerate(p_list):
+        # load in initial state
+        f = f'{EPIDEMICS_DIR}/data/{model}/{nS} spreaders/{N} {''.join(p.split('.'))}.npz'
+        # check if the file exists
+        if not os.path.exists(f):
+            continue
+        # load initial state from file
+        with np.load(f, allow_pickle=True) as data:
+            initial_state = data['node_states'].item()
+        # check how many spreaders are in the existing data
+        existing_S2_count = sum(state == 'S2' for state in initial_state.values())
+        print(f"Graph parameter {p}: initial S2 count = {existing_S2_count}")
+        
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('-N', type=int, default=5000, help='network size')
@@ -696,6 +732,7 @@ if __name__ == "__main__":
     parser.add_argument('-jrs', type=int, default=1, help='instances of the simulation used in randomspreader')
     parser.add_argument('--randomspreader', action='store_true', help='plot variability of results for fixed random spreader')
     parser.add_argument('--results', action='store_true', help='calculate and save epidemic results')
+    parser.add_argument('--initS2', action='store_true', help='count initial S2 nodes for each graph parameter')
     args = parser.parse_args()
 
     if args.randomspreader:
@@ -705,3 +742,5 @@ if __name__ == "__main__":
             statenum_results_1d(args.m, args.N, args.s, args.nS, args.nD, args.p, args.i, args.j)
         elif args.m in ['SWSF', 'DCSB']:
             statenum_results_2d(args.m, args.N, args.s, args.nS, args.nD, args.p, args.q, args.K, args.i, args.j)
+    elif args.initS2:
+        count_init_S2(args.m, args.N, args.nS, args.p)

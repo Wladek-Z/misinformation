@@ -3,7 +3,7 @@
 #SBATCH --partition short
 #SBATCH --mem-per-cpu 2G
 #SBATCH --time 12:00:00
-#SBATCH --job-name BA_RDS
+#SBATCH --job-name BA_k30
 #
 #######################################
 
